@@ -1,0 +1,6 @@
+.DS_Store
+__pycache__/
+# Built with an absolute path, so it only works on the Mac that made it
+*.app/
+# Internal build notes
+PROTOCOL.md

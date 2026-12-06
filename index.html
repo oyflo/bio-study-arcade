@@ -1,0 +1,254 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Bio Study Arcade</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<!-- non-blocking: if the font host is unreachable (LAN-only play) the page still renders at once with the fallback -->
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=VT323&display=swap" media="print" onload="this.media='all'">
+<noscript><link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=VT323&display=swap"></noscript>
+<link rel="stylesheet" href="style.css">
+<style>
+  /* music toggle: same box as the speaker button (.sfx-btn); dimmed note + slash when muted */
+  .sfx-btn + .mus-btn { margin-left: 8px; }
+  .mus-btn[aria-pressed="true"] .mus-note { opacity: 0.45; }
+</style>
+</head>
+<body>
+<div class="sky" aria-hidden="true">
+  <span class="sky-sun"></span>
+  <span class="sky-cloud c1"></span><span class="sky-cloud c2"></span><span class="sky-cloud c3"></span>
+  <span class="sky-cloud c4"></span><span class="sky-cloud c5"></span>
+  <span class="sky-hills"></span>
+</div>
+<header class="topbar">
+  <button id="homeBtn" class="ghost" hidden>← Modes</button>
+  <h1 id="appTitle" class="px-title">Bio Study Arcade</h1>
+  <button id="sfxBtn" class="px-btn sfx-btn" type="button" aria-pressed="false" aria-label="Mute sound effects" title="Sound on/off">
+    <svg viewBox="0 0 13 13" aria-hidden="true" fill="currentColor">
+      <rect x="1" y="4" width="3" height="5"/><rect x="4" y="3" width="1" height="7"/><rect x="5" y="2" width="1" height="9"/><rect x="6" y="1" width="1" height="11"/>
+      <g class="sfx-on"><rect x="8" y="5" width="1" height="3"/><rect x="10" y="3" width="1" height="7"/><rect x="9" y="4" width="1" height="1"/><rect x="9" y="8" width="1" height="1"/><rect x="11" y="2" width="1" height="1"/><rect x="11" y="10" width="1" height="1"/></g>
+      <g class="sfx-off"><rect x="8" y="4" width="1" height="1"/><rect x="9" y="5" width="1" height="1"/><rect x="10" y="6" width="1" height="1"/><rect x="11" y="7" width="1" height="1"/><rect x="12" y="8" width="1" height="1"/><rect x="12" y="4" width="1" height="1"/><rect x="11" y="5" width="1" height="1"/><rect x="9" y="7" width="1" height="1"/><rect x="8" y="8" width="1" height="1"/></g>
+    </svg>
+  </button>
+  <button id="musBtn" class="px-btn sfx-btn mus-btn" type="button" aria-pressed="false" aria-label="Mute music" title="Music on/off">
+    <svg viewBox="0 0 13 13" aria-hidden="true" fill="currentColor">
+      <g class="mus-note"><rect x="4" y="1" width="8" height="2"/><rect x="4" y="3" width="1" height="6"/><rect x="11" y="3" width="1" height="5"/>
+        <rect x="1" y="9" width="4" height="2"/><rect x="2" y="8" width="2" height="1"/><rect x="2" y="11" width="2" height="1"/>
+        <rect x="8" y="8" width="4" height="2"/><rect x="9" y="7" width="2" height="1"/><rect x="9" y="10" width="2" height="1"/></g>
+      <g class="sfx-off"><rect x="0" y="12" width="2" height="1"/><rect x="1" y="11" width="2" height="1"/><rect x="2" y="10" width="2" height="1"/><rect x="3" y="9" width="2" height="1"/><rect x="4" y="8" width="2" height="1"/><rect x="5" y="7" width="2" height="1"/><rect x="6" y="6" width="2" height="1"/><rect x="7" y="5" width="2" height="1"/><rect x="8" y="4" width="2" height="1"/><rect x="9" y="3" width="2" height="1"/><rect x="10" y="2" width="2" height="1"/><rect x="11" y="1" width="2" height="1"/><rect x="12" y="0" width="1" height="1"/></g>
+    </svg>
+  </button>
+  <div id="mastery" class="mastery" title="Questions in this chapter answered correctly at least once"></div>
+</header>
+<main id="app"></main>
+
+<script>
+  // ---- Chapter contract (see data/SCHEMA.md) ---------------------------------
+  // Each data/chNN.js calls window.registerChapter({ num, title, source, questions, facts }).
+  window.CHAPTERS = {};
+  window.registerChapter = function (c) { if (c && typeof c.num === "number") window.CHAPTERS[c.num] = c; };
+  // ---- Mode contract -------------------------------------------------------
+  // Each file in modes/ calls window.registerMode({ id, name, tagline, inspiredBy, order, mount(el, api) }).
+  // mount() renders into `el` and may return a cleanup function (called when leaving the mode).
+  // api = { data (current chapter), chapter (its number), record(qid, correct, chapterNum?), stats(), home(), shuffle(arr) }
+  window.MODES = [];
+  window.registerMode = function (m) { window.MODES.push(m); };
+</script>
+<script src="sfx.js"></script>
+<script src="music.js"></script>
+<script src="data/ch01.js"></script>
+<script src="data/ch02.js"></script>
+<script src="data/ch03.js"></script>
+<script src="data/ch04.js"></script>
+<script src="data/ch05.js"></script>
+<script src="data/ch06.js"></script>
+<script src="data/ch07.js"></script>
+<script src="data/ch08.js"></script>
+<script src="data/ch09.js"></script>
+<script src="data/ch10.js"></script>
+<script src="data/ch12.js"></script>
+<script src="data/ch13.js"></script>
+<script src="data/ch14.js"></script>
+<script src="data/ch15.js"></script>
+<script src="data/ch16.js"></script>
+<script src="data/ch17.js"></script>
+<script src="modes/custom.js"></script>
+<script src="modes/farflung.js"></script>
+<script src="modes/wordle.js"></script>
+<script src="modes/krillion.js"></script>
+<script src="modes/vs.js"></script>
+<script>
+(function () {
+  const KEY = "bio-progress-v2";          // { chapterNum: { qid: { right, wrong } } }
+  const OLD_KEY = "ch17-progress-v1";     // chapter-17-only progress from the first version
+  const CH_KEY = "bio-chapter";
+  const app = document.getElementById("app");
+  const homeBtn = document.getElementById("homeBtn");
+  const masteryEl = document.getElementById("mastery");
+  let cleanup = null;
+  const sfxBtn = document.getElementById("sfxBtn");
+  function sfx(name) { try { window.SFX && window.SFX.play(name); } catch (e) {} }
+  function syncSfxBtn() {
+    const m = !!(window.SFX && window.SFX.muted);
+    sfxBtn.setAttribute("aria-pressed", String(m));
+    sfxBtn.setAttribute("aria-label", m ? "Unmute sound effects" : "Mute sound effects");
+  }
+  if (!window.SFX) sfxBtn.hidden = true;
+  sfxBtn.addEventListener("click", () => {
+    if (!window.SFX) return;
+    try { window.SFX.toggle(); } catch (e) {}
+    syncSfxBtn();
+    sfx("click");
+  });
+  syncSfxBtn();
+
+  // ---- background music (music.js): its own mute, starts on the first user gesture ----
+  const musBtn = document.getElementById("musBtn");
+  function music(fn, arg) { try { window.MUSIC && window.MUSIC[fn](arg); } catch (e) {} }
+  function syncMusBtn() {
+    const m = !!(window.MUSIC && window.MUSIC.muted);
+    musBtn.setAttribute("aria-pressed", String(m));
+    musBtn.setAttribute("aria-label", m ? "Unmute music" : "Mute music");
+  }
+  if (!window.MUSIC) musBtn.hidden = true;
+  musBtn.addEventListener("click", () => {
+    music("toggle");
+    syncMusBtn();
+    sfx("click");
+  });
+  syncMusBtn();
+  music("start");
+  document.addEventListener("visibilitychange", () => music(document.hidden ? "pause" : "resume"));
+  if (document.hidden) music("pause");
+
+  function esc(s) { return String(s == null ? "" : s).replace(/[&<>"']/g, c => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" }[c])); }
+  function get(k) { try { return localStorage.getItem(k); } catch (e) { return null; } }
+  function set(k, v) { try { localStorage.setItem(k, v); } catch (e) {} }
+  function loadAll() { try { return JSON.parse(get(KEY)) || {}; } catch (e) { return {}; } }
+  function saveAll(p) { set(KEY, JSON.stringify(p)); }
+
+  // One-time move of the old chapter-17 progress into the per-chapter store.
+  (function migrate() {
+    const old = get(OLD_KEY);
+    if (!old) return;
+    const all = loadAll();
+    if (!all[17]) { try { all[17] = JSON.parse(old) || {}; saveAll(all); } catch (e) {} }
+    try { localStorage.removeItem(OLD_KEY); } catch (e) {}
+  })();
+
+  const nums = Object.keys(window.CHAPTERS).map(Number).sort((a, b) => a - b);
+  let current = Number(get(CH_KEY));
+  if (!window.CHAPTERS[current]) current = nums.includes(17) ? 17 : nums[0];
+
+  function chapterStats(n) { return loadAll()[n] || {}; }
+  function mastered(n) {
+    const c = window.CHAPTERS[n], p = chapterStats(n);
+    return c ? c.questions.filter(q => p[q.id] && p[q.id].right > 0).length : 0;
+  }
+
+  const api = {
+    get data() { return window.CHAPTERS[current]; },
+    get chapter() { return current; },
+    record(qid, correct, chapterNum) {
+      const n = window.CHAPTERS[chapterNum] ? chapterNum : current;
+      const all = loadAll();
+      const p = all[n] || (all[n] = {});
+      const r = p[qid] || { right: 0, wrong: 0 };
+      if (correct) r.right++; else r.wrong++;
+      p[qid] = r; saveAll(all); renderMastery();
+    },
+    stats() { return chapterStats(current); },
+    home() { showMenu(); },
+    shuffle(arr) {
+      const a = arr.slice();
+      for (let i = a.length - 1; i > 0; i--) { const j = Math.floor(Math.random() * (i + 1)); [a[i], a[j]] = [a[j], a[i]]; }
+      return a;
+    }
+  };
+
+  function renderMastery() {
+    const c = window.CHAPTERS[current];
+    if (!c) { masteryEl.textContent = ""; return; }
+    const total = c.questions.length, done = mastered(current);
+    masteryEl.innerHTML = `<span class="bar"><span style="width:${(done / total) * 100}%"></span></span> Ch ${current}: ${done}/${total}`;
+  }
+
+  function teardown() {
+    if (typeof cleanup === "function") { try { cleanup(); } catch (e) { console.error(e); } }
+    cleanup = null;
+    app.innerHTML = "";
+    app.className = "";
+  }
+
+  function chapterPicker() {
+    return `<nav class="chapters" aria-label="Choose a chapter">${nums.map(n => {
+      const c = window.CHAPTERS[n], pct = Math.round((mastered(n) / c.questions.length) * 100);
+      return `<button class="chip ${n === current ? "on" : ""}" data-ch="${n}" title="Chapter ${n}: ${esc(c.title)} (${pct}% mastered)" aria-pressed="${n === current}">
+        <span class="chip-n">${n}</span><span class="chip-bar"><span style="width:${pct}%"></span></span></button>`;
+    }).join("")}</nav>`;
+  }
+
+  function showMenu() {
+    teardown();
+    homeBtn.hidden = true;
+    music("setIntensity", 0);
+    renderMastery();
+    const c = window.CHAPTERS[current];
+    if (!c) { app.innerHTML = `<p class="error">No chapters loaded.</p>`; return; }
+    const modes = window.MODES.slice().sort((a, b) => (a.order || 99) - (b.order || 99));
+    app.innerHTML = `
+      <section class="menu">
+        <p class="pick-label">Chapter</p>
+        ${chapterPicker()}
+        <h2 class="ch-title">Chapter ${current}: ${esc(c.title)}</h2>
+        <p class="lede">${c.questions.length} concept-check questions. ${esc(c.source || "")}</p>
+        <div class="cards">
+          ${modes.map((m, i) => `
+            <button class="card ${i === 0 ? "featured" : ""}" data-id="${m.id}">
+              ${i === 0 ? '<span class="badge">Start here</span>' : ""}
+              <span class="card-name">${esc(m.name)}</span>
+              <span class="card-tag">${esc(m.tagline || "")}</span>
+              ${m.inspiredBy ? `<span class="card-insp">Inspired by ${esc(m.inspiredBy)}</span>` : ""}
+            </button>`).join("")}
+        </div>
+        <button class="ghost small" id="resetBtn">Reset Chapter ${current} progress</button>
+      </section>`;
+    app.querySelectorAll(".card").forEach(b => b.addEventListener("click", () => openMode(b.dataset.id)));
+    app.querySelectorAll(".chip").forEach(b => b.addEventListener("click", () => {
+      const next = Number(b.dataset.ch);
+      sfx(next === current ? "click" : "select");
+      current = next; set(CH_KEY, String(current)); showMenu();
+      const on = app.querySelector(".chip.on"); if (on) on.focus();
+    }));
+    const resetBtn = document.getElementById("resetBtn");
+    let armed = false;
+    resetBtn.addEventListener("click", () => {
+      sfx("click");
+      if (!armed) { armed = true; resetBtn.textContent = `Click again to clear Chapter ${current} progress`; return; }
+      const all = loadAll(); delete all[current]; saveAll(all);
+      armed = false; showMenu();
+      const r = document.getElementById("resetBtn"); if (r) r.textContent = "Progress cleared";
+    });
+  }
+
+  function openMode(id) {
+    const m = window.MODES.find(x => x.id === id);
+    if (!m) return;
+    teardown();
+    homeBtn.hidden = false;
+    app.className = "mode mode-" + id;
+    music("setIntensity", 1);   // modes may override after mount
+    sfx("start");
+    try { cleanup = m.mount(app, api) || null; }
+    catch (e) { console.error(e); app.innerHTML = `<p class="error">This mode hit an error: ${esc(e.message)}</p>`; }
+  }
+
+  homeBtn.addEventListener("click", () => { sfx("click"); showMenu(); });
+  showMenu();
+})();
+</script>
+</body>
+</html>
