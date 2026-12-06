@@ -1,14 +1,16 @@
 /* Procedural 8-bit background music, synthesized with WebAudio (no audio files). See PROTOCOL.md "Music".
    window.MUSIC.start(), stop(), setIntensity(0..4), stinger("win"|"lose"), pause(), resume(),
    MUSIC.muted, MUSIC.toggle()  (remembered in localStorage "bio-music-muted", separate from SFX).
-   An 8-bar loop in C major (C G Am F | C G F G) with a written melody. Intensity raises the tempo
-   (92 -> 160 BPM) and adds layers: 0 bass + soft melody + pad, 1 driving bass + arpeggio + pulse lead,
-   2 hi-hats, 3 kick/snare, 4 counter-melody + 16th hats. Changes land on the next bar line.
+   Two 8-bar loops, both with a written melody. Changes land on the next bar line.
+     0    menus and lobbies: C major at 92 BPM, bass + soft melody + pad
+     1    normal in-game music: the same tune at 160 BPM with drums, arpeggio and counter-melody
+     2-4  the intense version, in A minor (172, 184, 196 BPM): galloping bass, a kick on every beat and snare
+          rolls; 3 adds a buzzing bass and a low second lead, 4 adds double-time snares and an alarm.
    The AudioContext is created on the first user gesture. Every entry point is wrapped so it never throws. */
 (function () {
   var KEY = "bio-music-muted";
   var MASTER = 0.06;                       // well under the SFX master (0.15)
-  var TEMPO = [92, 108, 124, 142, 160];
+  var TEMPO = [92, 160, 172, 184, 196];
   var AHEAD = 0.12;                        // seconds scheduled ahead on the AudioContext clock
   var TICK_MS = 25;
 
@@ -35,10 +37,33 @@
     [77, -1, 81, -1, 79, 77, 76, 74],
     [74, -1, -1, -1, 71, -1, 74, -1]
   ];
-  // Counter-melody (intensity 4): two half notes per bar, under the lead.
+  // Counter-melody (level 1): two half notes per bar, under the lead.
   var COUNTER = [[67, 64], [62, 67], [69, 64], [65, 69], [67, 72], [71, 67], [69, 65], [67, 71]];
   var ARP_PAT = [0, 1, 2, 3, 2, 1, 2, 3, 0, 1, 2, 3, 2, 1, 2, 1];
   var BASS_PAT = [0, 0, 12, 0, 0, 0, 12, 7];   // per eighth note, semitones over the root
+
+  // The intense tune (levels 2-4): Am Am F G | Am Dm E E7
+  var HOT_PROG = [
+    { bass: 45, arp: [57, 60, 64, 69] },   // Am
+    { bass: 45, arp: [57, 60, 64, 67] },   // Am7
+    { bass: 41, arp: [57, 60, 65, 69] },   // F
+    { bass: 43, arp: [59, 62, 67, 71] },   // G
+    { bass: 45, arp: [57, 60, 64, 69] },   // Am
+    { bass: 38, arp: [57, 62, 65, 69] },   // Dm
+    { bass: 40, arp: [56, 59, 64, 68] },   // E
+    { bass: 40, arp: [56, 59, 62, 64] }    // E7, pulls back to Am
+  ];
+  var HOT_MEL = [
+    [81, -1, 76, 81, 84, -1, 83, 81],
+    [79, -1, 76, -1, 72, 76, 79, 76],
+    [77, -1, 81, 77, 84, -1, 81, 77],
+    [79, -1, 83, 79, 86, -1, 83, 79],
+    [81, -1, 84, 81, 88, -1, 86, 84],
+    [86, -1, 81, -1, 77, 81, 86, 84],
+    [83, -1, 80, 83, 88, -1, 86, 83],
+    [80, -1, 83, -1, 86, 83, 80, 76]
+  ];
+  var GALLOP = [1, 0, 1, 1];                   // sixteenths in each beat: dum, da-da
 
   // ---- state ---------------------------------------------------------------
   var ctx = null, master = null, bus = null, duck = null, lp = null, noiseBuf = null, waves = {};
@@ -163,46 +188,60 @@
   }
 
   // ---- sequencer -----------------------------------------------------------
-  function scheduleStep(t, sd) {
-    var s = step, b = bar, L = level, ch = PROG[b], i, n;
-    var slot = s >> 1, even = (s & 1) === 0;
+  function melody(tune, t, sd, play) {
+    var slot = step >> 1, m = tune[bar][slot], n = 1;
+    if ((step & 1) || m <= 0) return;
+    while (slot + n < 8 && tune[bar][slot + n] === -1) n++;
+    play(m, sd * 2 * n);
+  }
 
-    // bass
-    if (L === 0) {
-      if (s === 0 || s === 8) note(duck, ch.bass, t, sd * 7.5, "triangle", 0.36);
-    } else if (even) {
-      note(duck, ch.bass + BASS_PAT[slot], t, sd * (L >= 3 ? 1.4 : 1.8), "triangle", 0.36);
+  function scheduleStep(t, sd) {
+    if (level === 0) calmStep(t, sd);
+    else if (level === 1) gameStep(t, sd);
+    else hotStep(t, sd, level);
+  }
+
+  function calmStep(t, sd) {
+    var s = step, ch = PROG[bar], i;
+    if (s === 0 || s === 8) note(duck, ch.bass, t, sd * 7.5, "triangle", 0.36);
+    if (s === 0) for (i = 0; i < ch.pad.length; i++) note(duck, ch.pad[i], t, sd * 15, "triangle", 0.055, 0.25);
+    melody(MEL, t, sd, function (m, len) { note(duck, m, t, len * 0.9, "triangle", 0.28); });
+  }
+
+  function gameStep(t, sd) {
+    var s = step, ch = PROG[bar], even = (s & 1) === 0;
+    if (even) note(duck, ch.bass + BASS_PAT[s >> 1], t, sd * 1.4, "triangle", 0.36);
+    melody(MEL, t, sd, function (m, len) { note(duck, m, t, len * 0.85, waves.p25, 0.13); });
+    note(duck, ch.arp[ARP_PAT[s]] + 12, t, sd * 0.8, waves.p12, 0.06);
+    hat(t, even ? 0.11 : 0.06, s === 14);
+    if (s === 0 || s === 8 || s === 10) kick(t, 0.42);
+    if (s === 4 || s === 12) snare(t, 0.22);
+    if (bar === 7 && s >= 14) snare(t, 0.15);              // fill into the next loop
+    if (s === 0 || s === 8) note(duck, COUNTER[bar][s >> 3], t, sd * 7, "square", 0.05);
+  }
+
+  function hotStep(t, sd, L) {
+    var s = step, q = s & 3, ch = HOT_PROG[bar];
+    if (GALLOP[q]) {
+      var b = ch.bass + (q === 3 ? 12 : 0);
+      note(duck, b, t, sd * (q === 0 ? 1.5 : 0.8), "triangle", 0.36);
+      if (L >= 3) note(duck, b, t, sd * (q === 0 ? 1.3 : 0.7), "sawtooth", 0.07);
     }
-    // soft pad on the calm levels
-    if (L <= 1 && s === 0) for (i = 0; i < ch.pad.length; i++) note(duck, ch.pad[i], t, sd * 15, "triangle", 0.055, 0.25);
-    // lead melody
-    if (even) {
-      var m = MEL[b][slot];
-      if (m > 0) {
-        n = 1;
-        while (slot + n < 8 && MEL[b][slot + n] === -1) n++;
-        if (L === 0) note(duck, m, t, sd * 2 * n * 0.9, "triangle", 0.28);
-        else note(duck, m, t, sd * 2 * n * 0.85, waves.p25, 0.13);
-      }
-    }
-    // arpeggio
-    if (L >= 1 && (L >= 2 || even)) note(duck, ch.arp[ARP_PAT[s]] + 12, t, sd * 0.8, waves.p12, L >= 2 ? 0.06 : 0.05);
-    // hats
-    if (L >= 4) hat(t, even ? 0.11 : 0.06, s === 14);
-    else if (L >= 2 && even) hat(t, slot & 1 ? 0.11 : 0.06, false);
-    // kick / snare (+ a fill on the last bar of the loop)
-    if (L >= 3) {
-      if (s === 0 || s === 8 || (L >= 4 && s === 10)) kick(t, 0.42);
-      if (s === 4 || s === 12) snare(t, 0.22);
-      if (b === 7 && (s === 14 || s === 15)) snare(t, 0.15);
-    }
-    // counter-melody
-    if (L >= 4 && (s === 0 || s === 8)) note(duck, COUNTER[b][s >> 3], t, sd * 7, "square", 0.05);
+    melody(HOT_MEL, t, sd, function (m, len) {
+      note(duck, m, t, len * 0.8, waves.p25, 0.13);
+      if (L >= 3) note(duck, m - 12, t, len * 0.8, "square", 0.05);
+    });
+    note(duck, ch.arp[ARP_PAT[s]] + 12, t, sd * 0.7, waves.p12, 0.06);
+    hat(t, q === 2 ? 0.13 : 0.07, q === 2 && L >= 3);
+    if (q === 0) kick(t, 0.42);
+    var roll = (bar === 3 && s >= 12) || (bar === 7 && s >= 8);
+    if (roll) snare(t, 0.1 + 0.015 * (s - 8));             // rises into the next half
+    else if (s === 4 || s === 12 || (L >= 4 && (s === 7 || s === 10 || s === 15))) snare(t, s === 4 || s === 12 ? 0.24 : 0.1);
+    if (L >= 4 && q === 0) note(duck, s & 4 ? 89 : 88, t, sd * 1.6, "square", 0.035);   // alarm: E6, F6
   }
 
   function layerNames(L) {
-    return ["bass", "melody"].concat(L <= 1 ? ["pad"] : [], L >= 1 ? ["arp"] : [], L >= 2 ? ["hats"] : [],
-      L >= 3 ? ["drums"] : [], L >= 4 ? ["counter"] : []).join("+");
+    return L === 0 ? "calm" : L === 1 ? "game" : "intense" + (L >= 3 ? "+buzz+low lead" : "") + (L >= 4 ? "+alarm" : "");
   }
 
   function tick() {

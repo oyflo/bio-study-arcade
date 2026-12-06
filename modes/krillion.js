@@ -531,7 +531,7 @@
         if (S.level >= 3) {
           if (!S.opts) {
             const seenA = {}; seenA[q.a] = 1;
-            const others = api.shuffle(all.filter(x => x.id !== q.id && !(q.notWith || []).includes(x.id) && !(x.notWith || []).includes(q.id)))
+            const others = api.shuffle(all.filter(x => x.id !== q.id && window.CHAPTER_MIX.sameChapter(q, x) && !(q.notWith || []).includes(x.id) && !(x.notWith || []).includes(q.id)))
               .map(x => x.a).filter(a => !seenA[a] && (seenA[a] = 1)).slice(0, 3);
             S.opts = api.shuffle([q.a].concat(others));
           }

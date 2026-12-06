@@ -164,6 +164,9 @@ main.mode {
   padding: 20px;
 }
 .pick-label { margin: 0 0 10px; font-family: var(--pixel); font-size: 19px; text-transform: uppercase; letter-spacing: 2px; color: var(--muted); }
+.pick-row { display: flex; flex-wrap: wrap; align-items: center; gap: 8px 12px; margin-bottom: 12px; }
+.pick-row .pick-label { margin: 0; }
+.pick-btn.on { border-color: var(--accent-2); color: var(--accent-2); }
 .chapters { display: flex; flex-wrap: wrap; gap: 8px; margin-bottom: 22px; }
 .chip {
   width: 52px; min-height: 50px; background: var(--panel-2); border: var(--line) solid var(--muted); border-radius: 0;

@@ -8,6 +8,7 @@
 // game type and chapter in the lobby and again on the results screen. The older synchronized "dive"
 // game is still understood if a server runs one, but is no longer offered.
 (function () {
+  const MIX = window.CHAPTER_MIX;   // chapters.js: several chapters at once
   const NAME_KEY = "ch17-vs-name";
   // Pairs of questions whose answers are too alike (or partly right for each other) to be used
   // as each other's wrong choices. Listed once; applied both ways.
@@ -16,6 +17,7 @@
   const ALIKE_PAIRS = [[2, 11], [2, 17], [3, 17], [3, 14], [12, 13], [14, 17]];
   void ALIKE_PAIRS; // now stored per chapter as `notWith` in data/chNN.js
   function tooAlike(a, b) { return (a.notWith || []).includes(b.id) || (b.notWith || []).includes(a.id); }
+  const NEAR_PEAK = 0.75;     // share of the peak at which the race gets tense (music, red edges)
   const REVEAL_MS = 5000;     // matches REVEAL_SECS in server.py
   const POLL_TIMEOUT_MS = 4000;
   const POST_TIMEOUT_MS = 6000;
@@ -140,6 +142,13 @@
   .mode-vs .vs-chs { display: flex; flex-wrap: wrap; gap: 6px; flex: 1 1 300px; }
   .mode-vs .vs-chs button { font-family: var(--pixel, var(--mono)); font-size: 20px; background: var(--panel-2); color: var(--text); border: var(--line, 2px) solid var(--accent); border-radius: 0; box-shadow: 2px 2px 0 #050a14; padding: 0 6px; min-height: 40px; min-width: 44px; cursor: pointer; }
   .mode-vs .vs-chs button.on { background: var(--accent-3); border-color: var(--accent-3); color: var(--bg); transform: translate(2px, 2px); box-shadow: none; }
+  .mode-vs .vs-danger { position: fixed; inset: 0; z-index: 900; pointer-events: none; opacity: 0; transition: opacity .4s; --d: .6;
+    /* a deeper red than --bad, which turns pink over the bright sky */
+    box-shadow: inset 0 0 0 6px #d90416, inset 0 0 0 12px rgba(217, 4, 22, .6), inset 0 0 90px 12px rgba(217, 4, 22, .85); }
+  .mode-vs .vs-danger.on { opacity: var(--d); animation: vs-danger 1.6s ease-in-out infinite; }
+  .mode-vs .vs-danger.on.hot { animation-duration: 1s; }
+  @keyframes vs-danger { 50% { opacity: calc(var(--d) * .55); } }
+  @media (prefers-reduced-motion: reduce) { .mode-vs .vs-danger.on, .mode-vs .vs-danger.on.hot { animation: none; } }
   .mode-vs .vs-chtitle { font-size: 16px; font-weight: 700; }
   .mode-vs .vs-next { font-family: var(--pixel, var(--mono)); font-size: 21px; letter-spacing: 1px; color: var(--accent-2); line-height: 1.2; overflow-wrap: anywhere; }
   .mode-vs .vs-label { font-family: var(--pixel, var(--mono)); font-size: 18px; letter-spacing: 2px; text-transform: uppercase; color: var(--muted); min-width: 120px; }
@@ -430,11 +439,17 @@
     return out || String(k).slice(0, KEYWORD_MAX);
   }
 
+  // Pick the questions to play. A mix of chapters is dealt evenly, so a long chapter doesn't crowd out a short one.
+  function deal(data, game, count, shuffle) {
+    const list = eligible(data, game), n = Math.min(count, MAX_QUESTIONS);
+    return data.nums ? MIX.spread(list, n, shuffle) : shuffle(list).slice(0, n);
+  }
+
   function buildQuestions(data, count, shuffle, game) {
     const all = data.questions;
     const norm = s => String(s).toLowerCase().replace(/[^a-z0-9]+/g, " ").trim();
-    return shuffle(eligible(data, game)).slice(0, Math.min(count, MAX_QUESTIONS)).map(q => {
-      const pool = shuffle(all.filter(o => o.id !== q.id && norm(o.a) !== norm(q.a) && !tooAlike(q, o)));
+    return deal(data, game, count, shuffle).map(q => {
+      const pool = shuffle(all.filter(o => o.id !== q.id && MIX.sameChapter(q, o) && norm(o.a) !== norm(q.a) && !tooAlike(q, o)));
       const wrong = [];
       for (const o of pool) { if (wrong.length < 3 && !wrong.some(w => norm(w) === norm(o.a))) wrong.push(o.a); }
       const choices = shuffle([q.a].concat(wrong));
@@ -453,14 +468,14 @@
     };
   }
 
-  // Summit Race deck: every playable question of the chapter (the server cycles it until someone
+  // Summit Race deck: every playable question of the chapter, or up to MAX_QUESTIONS of a mix (the server cycles it until someone
   // reaches the peak). Wrong choices follow solo Gene Dive exactly: two from the same video first,
   // then other videos, never a notWith partner, no repeated answer text.
   function buildRaceDeck(data, shuffle) {
     const Q = data.questions;
-    return shuffle(eligible(data, "race")).slice(0, MAX_QUESTIONS).map(q => {
+    return deal(data, "race", MAX_QUESTIONS, shuffle).map(q => {
       const sameVid = shuffle(Q.filter(x => x.id !== q.id && x.video === q.video && !tooAlike(q, x)));
-      const others = shuffle(Q.filter(x => x.id !== q.id && x.video !== q.video && !tooAlike(q, x)));
+      const others = shuffle(Q.filter(x => x.id !== q.id && x.video !== q.video && MIX.sameChapter(q, x) && !tooAlike(q, x)));
       const seen = new Set([q.a]);
       const distract = [];
       sameVid.slice(0, 2).concat(others, sameVid.slice(2)).forEach(x => {
@@ -568,6 +583,13 @@
       const root = document.createElement("div");
       root.className = "vs-wrap";
       el.appendChild(root);
+      const danger = document.createElement("div");   // red screen edges while a rival is close to the peak
+      danger.className = "vs-danger";
+      danger.setAttribute("aria-hidden", "true");
+      const edge = document.createElement("div");     // its own wrapper: root's contents are replaced on every redraw
+      edge.className = "vs-wrap";
+      edge.appendChild(danger);
+      el.appendChild(edge);
 
       let alive = true;
       let session = null;          // { code, pid }; a new object per room, compared by identity
@@ -581,7 +603,7 @@
       let sent = null;             // { step, text } the answer this player gave to it
       let prevStatus = "";
       // Host's choices for the next game. count is a number or "all".
-      const settings = { game: GAMES.includes(defaultGame) ? defaultGame : "quiz", chapter: api.chapter, count: 10, secsBy: { quiz: SECS_DEFAULT.quiz, dive: SECS_DEFAULT.dive }, peak: PEAK_DEFAULT };
+      const settings = { game: GAMES.includes(defaultGame) ? defaultGame : "quiz", chapters: api.chapters.slice(), latest: api.chapters[0], several: api.chapters.length > 1, count: 10, secsBy: { quiz: SECS_DEFAULT.quiz, dive: SECS_DEFAULT.dive }, peak: PEAK_DEFAULT };
       let lanUrl = "";
       let inFlight = null;         // AbortController of the poll in flight
       let entering = false;        // create/join request in flight
@@ -667,14 +689,29 @@
       }
 
       // ---- settings helpers ----------------------------------------------------
-      function chapterNum() { return window.CHAPTERS && window.CHAPTERS[settings.chapter] ? settings.chapter : api.chapter; }
-      function chapterData() { return (window.CHAPTERS && window.CHAPTERS[chapterNum()]) || api.data; }
+      let built = { key: "", data: null };      // the last mix built
+      function chapterData() {
+        const key = settings.chapters.join();
+        if (built.key !== key) built = { key, data: MIX.build(settings.chapters) || api.data };
+        return built.data;
+      }
+      // What the room is told. A mix has no single number: its title says which chapters, and its question ids
+      // carry their chapter (chapters.js).
+      function chapterBody() {
+        const one = settings.chapters.length === 1;
+        return { chapter: one ? settings.chapters[0] : null, chapterTitle: String(chapterData().title || "").slice(0, 80) };
+      }
+      // "Chapter 9", "Chapters 9, 12" or "" from a room's state. Rebuilt from the numbers, never shown as sent.
+      function chapterLabel(s, short) {
+        const nums = typeof s.chapter === "number" ? [s.chapter] : MIX.parse(s.chapterTitle);
+        return !nums.length ? "" : esc(short ? "Ch " + MIX.ranges(nums) : MIX.label(nums));
+      }
       function secsNow() { return settings.secsBy[settings.game] || SECS_DEFAULT.quiz; }
       function poolSize() { return Math.min(MAX_QUESTIONS, eligible(chapterData(), settings.game).length); }
       function countNow() { const n = poolSize(); return settings.count === "all" ? n : Math.min(Number(settings.count) || 10, n); }
       function isRaceSet() { return settings.game === "race"; }
       function settingsBody(sess) {
-        const b = { ...sess, game: settings.game, chapter: chapterNum(), chapterTitle: String(chapterData().title || "").slice(0, 80), count: countNow() };
+        const b = { ...sess, game: settings.game, ...chapterBody(), count: countNow() };
         if (isRaceSet()) b.peak = settings.peak; else b.secs = secsNow();
         return b;
       }
@@ -696,7 +733,8 @@
         if (!n || typeof n !== "object") return false;
         if (GAMES.includes(n.game)) settings.game = n.game;
         else if (n.game === "dive") settings.game = "race";      // the synchronized dive is no longer offered
-        if (typeof n.chapter === "number" && window.CHAPTERS && window.CHAPTERS[n.chapter]) settings.chapter = n.chapter;
+        const chs = typeof n.chapter === "number" ? MIX.clean([n.chapter]) : MIX.parse(n.chapterTitle);
+        if (chs.length) { settings.chapters = chs; settings.latest = chs[0]; settings.several = chs.length > 1; }
         if (typeof n.secs === "number" && SECS[settings.game] && SECS[settings.game].includes(n.secs)) settings.secsBy[settings.game] = n.secs;
         if (typeof n.peak === "number" && PEAKS.includes(n.peak)) settings.peak = n.peak;
         if (typeof n.count === "number" && n.count > 0) settings.count = n.count >= poolSize() ? "all" : n.count;
@@ -709,6 +747,7 @@
         const parts = [];
         parts.push(esc(GAME_NAME[n.game] || GAME_NAME.quiz));
         if (typeof n.chapter === "number") parts.push(`Chapter ${esc(n.chapter)}${n.chapterTitle ? ": " + esc(n.chapterTitle) : ""}`);
+        else if (chapterLabel(n)) parts.push(chapterLabel(n));
         if (n.game === "race") {
           parts.push(`Peak ${esc(typeof n.peak === "number" ? n.peak : PEAK_DEFAULT)} ft`);
         } else {
@@ -754,6 +793,7 @@
         hostSettled = false; dive = null;
         resetRace(); stopScene(); root.classList.remove("vs-wide");
         if (!alive) return;
+        setMusic(0);
         const blurb = defaultGame === "race"
           ? "Summit Race: Gene Dive against classmates, plus a biplane race up a mountain. Each question is the same Gene Dive you know: recall it from memory (+300 ft), crack the key word in the letter lab (+200 ft), or pick from four (+100 ft). A miss drops your plane back to the start. First to the peak wins. You see everyone's progress live, but never what they type."
           : "Everyone answers the same concept-check question at the same time. A right answer is worth 100 points plus up to 100 more for speed, and a streak adds a small bonus.";
@@ -989,7 +1029,7 @@
         recorded.add(s.qi);
         const mine = s.myAnswer;
         // Games from before chapters existed carry no chapter number; record nothing rather than guess.
-        if (typeof s.chapter !== "number") return;
+        if (typeof s.chapter !== "number" && !MIX.find(s.question.qid)) return;
         const correct = online && !hosting() ? checkedResult(s) : !!(mine && mine.correct);
         if (correct !== null) record(s.question, correct, s.chapter);
       }
@@ -1056,7 +1096,7 @@
         if (!s || !alive) return;
         if (s.status === "racing") { renderRace(s); return; }
         if (scene || root.classList.contains("vs-wide")) { stopScene(); root.classList.remove("vs-wide"); lastKey = ""; }
-        if (s.status === "lobby") setMusic(0);
+        setMusic(s.status === "question" || s.status === "reveal" ? 1 : 0);   // in-game music, calm between rounds
         const key = JSON.stringify([s.status, s.qi, s.isHost, s.game || "", s.next || null, myAnswerFor(s),
           s.players.map(p => [p.name, p.score, p.answered, p.away, p.host, p.me, p.stage == null ? null : p.stage, p.alt, p.solved, p.misses, p.winner]),
           settings, starting, dive ? [dive.id, dive.stage] : 0, s.winner || "", s.peak || 0, Array.isArray(s.results) ? s.results.length : -1, lobbyErr, hosting() && net.reachable]);
@@ -1105,8 +1145,8 @@
 
       function chapterChips() {
         const nums = Object.keys(window.CHAPTERS || {}).map(Number).filter(n => !isNaN(n)).sort((a, b) => a - b);
-        const cur = chapterNum();
-        return `<span class="vs-chs">${nums.map(n => `<button data-act="set" data-k="chapter" data-v="${n}" class="${n === cur ? "on" : ""}" aria-pressed="${n === cur}" title="Chapter ${n}: ${esc(window.CHAPTERS[n].title)}">${n}</button>`).join("")}</span>`;
+        const on = n => settings.chapters.includes(n);
+        return `<span class="vs-chs">${nums.map(n => `<button data-act="set" data-k="chapter" data-v="${n}" class="${on(n) ? "on" : ""}" aria-pressed="${on(n)}" title="Chapter ${n}: ${esc(window.CHAPTERS[n].title)}">${n}</button>`).join("")}</span>`;
       }
 
       // Game type, chapter, count and seconds: shared by the lobby and the results screen.
@@ -1116,18 +1156,19 @@
         const counts = [5, 10, 20].filter(n => n < pool).concat(["all"]);
         const curCount = settings.count === "all" || Number(settings.count) >= pool ? "all" : settings.count;
         const isRace = settings.game === "race";
-        const left = data.questions.length - pool;
+        const left = data.questions.length - eligible(data, settings.game).length;
         return `
           <div class="vs-row"><span class="vs-label">Game</span>${seg("game", GAMES, settings.game, g => GAME_NAME[g])}</div>
-          <div class="vs-row"><span class="vs-label">Chapter</span>${chapterChips()}</div>
-          <div class="vs-row"><span class="vs-label"></span><span class="vs-chtitle">Chapter ${esc(chapterNum())}: ${esc(data.title)}</span></div>
+          <div class="vs-row"><span class="vs-label">${settings.several ? "Chapters" : "Chapter"}</span>${chapterChips()}</div>
+          <div class="vs-row"><span class="vs-label"></span><span class="vs-seg"><button data-act="set" data-k="several" data-v="toggle" class="${settings.several ? "on" : ""}" aria-pressed="${settings.several}">Pick several</button><button data-act="set" data-k="several" data-v="all">All</button></span></div>
+          <div class="vs-row"><span class="vs-label"></span><span class="vs-chtitle">${data.nums ? esc(data.title) : `Chapter ${esc(settings.chapters[0])}: ${esc(data.title)}`}</span></div>
           ${isRace ? `
           <div class="vs-row"><span class="vs-label">Peak</span>${seg("peak", PEAKS, settings.peak, o => o + " ft")}</div>
-          <p class="vs-muted">Gene Dive on all ${esc(pool)} questions of this chapter, cycling until someone reaches the peak. Recall +300 ft, letter lab +200 ft, pick +100 ft, and one golden question climbs double. A miss drops you back to the start.</p>`
+          <p class="vs-muted">Gene Dive on ${data.nums ? `${esc(pool)} questions mixed from these chapters` : `all ${esc(pool)} questions of this chapter`}, cycling until someone reaches the peak. Recall +300 ft, letter lab +200 ft, pick +100 ft, and one golden question climbs double. A miss drops you back to the start.</p>`
           : `
-          <div class="vs-row"><span class="vs-label">Questions</span>${seg("count", counts, curCount, o => o === "all" ? `All (${pool})` : o)}</div>
+          <div class="vs-row"><span class="vs-label">Questions</span>${seg("count", counts, curCount, o => o === "all" ? `${pool < data.questions.length && data.nums ? "Max" : "All"} (${pool})` : o)}</div>
           <div class="vs-row"><span class="vs-label">Seconds each</span>${seg("secs", SECS[settings.game] || SECS.quiz, secsNow())}</div>`}
-          ${(settings.game === "dive" || isRace) && left > 0 ? `<p class="vs-muted">${left} question${left === 1 ? "" : "s"} in this chapter can't be played as a dive and ${left === 1 ? "is" : "are"} left out.</p>` : ""}`;
+          ${(settings.game === "dive" || isRace) && left > 0 ? `<p class="vs-muted">${left} question${left === 1 ? "" : "s"} in ${data.nums ? "these chapters" : "this chapter"} can't be played as a dive and ${left === 1 ? "is" : "are"} left out.</p>` : ""}`;
       }
 
       // Online lobby: the link friends open, and who has to stay.
@@ -1211,7 +1252,7 @@
       }
 
       function header(s) {
-        return `<div class="vs-top"><span>Question ${Number(s.qi) + 1} / ${Number(s.count)}</span><span id="vsSecs"></span><span>${isDive(s) ? "Gene Dive · " : ""}${typeof s.chapter === "number" ? "Ch " + esc(s.chapter) + " · " : ""}Room ${esc(s.code)}</span></div>
+        return `<div class="vs-top"><span>Question ${Number(s.qi) + 1} / ${Number(s.count)}</span><span id="vsSecs"></span><span>${isDive(s) ? "Gene Dive · " : ""}${chapterLabel(s, true) ? chapterLabel(s, true) + " · " : ""}Room ${esc(s.code)}</span></div>
           <div class="vs-timer ${s.status === "reveal" ? "reveal" : ""}"><span></span></div>`;
       }
 
@@ -1252,8 +1293,7 @@
       // client's own chapter data when it matches (full keyword lists), else with what the server sent.
       function diveInfo(s) {
         const q = s.question || {};
-        const ch = window.CHAPTERS && typeof s.chapter === "number" ? window.CHAPTERS[s.chapter] : null;
-        const local = ch && Array.isArray(ch.questions) ? ch.questions.find(x => x.id === q.qid && x.q === q.q) : null;
+        const local = localQ(s.chapter, q);
         const w = String((typeof q.word === "string" && q.word) || (local && local.word) || "").toUpperCase();
         const clue = typeof q.clue === "string" ? q.clue : local && typeof local.clue === "string" ? local.clue : "";
         const kws = local && Array.isArray(local.keywords) ? local.keywords : Array.isArray(q.keywords) ? q.keywords : [];
@@ -1543,7 +1583,7 @@
         }
         swap(`
           <div class="px-panel vs-panel">
-            <p class="vs-lbl">Final standings${isDive(s) ? " · Gene Dive" : ""}${typeof s.chapter === "number" ? " · Chapter " + esc(s.chapter) : ""}</p>
+            <p class="vs-lbl">Final standings${isDive(s) ? " · Gene Dive" : ""}${chapterLabel(s) ? " · " + chapterLabel(s) : ""}</p>
             <div class="vs-podium vs-pop">${label}</div>
             ${playerList(s, false)}
           </div>
@@ -1580,6 +1620,8 @@
         return players.map(p => { if (p.me) return "@me"; const n = String(p.name); seen[n] = (seen[n] || 0) + 1; return n + "#" + seen[n]; });
       }
       function localQ(chapter, q) {
+        const m = q ? MIX.find(q.qid) : null;      // a question from a mix names its own chapter
+        if (m) return m.q.q === q.q ? m.q : null;
         const ch = window.CHAPTERS && typeof chapter === "number" ? window.CHAPTERS[chapter] : null;
         return ch && Array.isArray(ch.questions) && q ? ch.questions.find(x => x.id === q.qid && x.q === q.q) || null : null;
       }
@@ -1825,7 +1867,7 @@
         };
         it.view = "reveal";
         const own = online ? localQ(s.chapter, it.q) : null;
-        if (typeof s.chapter === "number") record(it.q, own ? ownGrade(own, step, extra.chosen) : correct, s.chapter);
+        if (typeof s.chapter === "number" || MIX.find(it.q.qid)) record(it.q, own ? ownGrade(own, step, extra.chosen) : correct, s.chapter);
         sfx(correct ? (outcome === "recall" ? "great" : "correct") : "wrong");
         if (correct && it.result.delta > 0) raceLater(() => sfx("climb"), 220);
         else if (it.result.fell) raceLater(() => sfx("crash"), 220);
@@ -1870,7 +1912,7 @@
         const steps = ["recall", "letters", "choice"], si = steps.indexOf(stage);
         return `<div class="rc-card">
             <div class="rc-tags">
-              ${loc && loc.video != null ? `<span class="rc-tag">Video ${esc(loc.video)}</span>` : ""}
+              ${loc && loc.video != null ? `<span class="rc-tag">${MIX.find(race.q.qid) ? `Ch ${MIX.find(race.q.qid).ch} · ` : ""}Video ${esc(loc.video)}</span>` : ""}
               ${it.review ? '<span class="rc-tag review">Review</span>' : ""}
               ${it.golden ? '<span class="rc-tag gem">Golden question ×2</span>' : ""}
             </div>
@@ -1961,8 +2003,16 @@
         const v = race ? race.view : "recall";
         let n = v === "letters" ? 2 : v === "choice" ? 3 : 1;
         const peak = peakOf(s);
-        if (s.players.some(p => (Number(p.alt) || 0) >= 0.75 * peak)) n = Math.min(4, n + 1);
+        if (s.players.some(p => (Number(p.alt) || 0) >= NEAR_PEAK * peak)) n = Math.min(4, n + 1);
         setMusic(n);
+        setDanger(Math.max(0, ...s.players.filter(p => !p.me && !p.away).map(p => (Number(p.alt) || 0) / peak)));
+      }
+      // Red edges from NEAR_PEAK up, stronger and faster the closer the leading rival gets. 0 turns them off.
+      function setDanger(best) {
+        const on = best >= NEAR_PEAK;
+        danger.classList.toggle("on", on);
+        danger.classList.toggle("hot", best >= 0.9);
+        if (on) danger.style.setProperty("--d", (0.55 + 0.45 * Math.min(1, (best - NEAR_PEAK) / (1 - NEAR_PEAK))).toFixed(2));
       }
 
       // ---- opponents' live mini-screens (no text: stage, typing dots, tries, tile colours, blank picks) ----
@@ -2057,6 +2107,7 @@
         raceLater(() => { if (scene === sc) sc.C = readColors(); }, 300);   // style.css may load late
       }
       function stopScene() {
+        setDanger(0);
         if (!scene) return;
         try { cancelAnimationFrame(scene.raf); } catch (e) {}
         scene = null;
@@ -2261,7 +2312,7 @@
         }
         if (s.me && s.me.question) syncRace(s);
         updateScene(s);
-        const hud = `<span>Summit Race</span><span>Peak <b>${fmtFt(peakOf(s))}</b> ft</span>${typeof s.chapter === "number" ? `<span>Ch ${esc(s.chapter)}</span>` : ""}<span>Room ${esc(s.code)}</span>`;
+        const hud = `<span>Summit Race</span><span>Peak <b>${fmtFt(peakOf(s))}</b> ft</span>${chapterLabel(s, true) ? `<span>${chapterLabel(s, true)}</span>` : ""}<span>Room ${esc(s.code)}</span>`;
         const hudEl = wrap.querySelector(".rc-hud");
         if (hudEl && hudEl._h !== hud) { hudEl._h = hud; hudEl.innerHTML = hud; }
         renderOpps(s);
@@ -2342,7 +2393,7 @@
         }).join("");
         swap(`
           <div class="px-panel vs-panel">
-            <p class="vs-lbl">Summit Race · peak ${fmtFt(peak)} ft${typeof s.chapter === "number" ? " · Chapter " + esc(s.chapter) : ""}</p>
+            <p class="vs-lbl">Summit Race · peak ${fmtFt(peak)} ft${chapterLabel(s) ? " · " + chapterLabel(s) : ""}</p>
             <div class="vs-podium vs-pop">${esc(title)}</div>
             <div class="rc-podium">${pod(players[1], 2)}${pod(players[0], 1)}${pod(players[2], 3)}</div>
             <ul class="vs-players">${players.map((p, i) => `
@@ -2394,14 +2445,14 @@
         const data = chapterData();
         const game = settings.game;
         const questions = game === "race" ? buildRaceDeck(data, api.shuffle) : buildQuestions(data, countNow(), api.shuffle, game);
-        if (!questions.length) { showError(`Chapter ${chapterNum()} has no questions for ${GAME_NAME[game]}.`); return; }
+        if (!questions.length) { showError(`${data.nums ? data.title : "Chapter " + settings.chapters[0]} has no questions for ${GAME_NAME[game]}.`); return; }
         starting = true; if (btn) { btn.disabled = true; btn.textContent = "Starting…"; }
         let err = null;
         lobbyErr = "";
         try {
           if (fromDone) { try { await post("/api/settings", settingsBody(sess)); } catch (e) { /* older server */ } }
           if (session === sess && alive) {
-            const base = { ...sess, game, chapter: chapterNum(), chapterTitle: String(data.title || "").slice(0, 80), questions };
+            const base = { ...sess, game, ...chapterBody(), questions };
             await post("/api/start", game === "race" ? { ...base, peak: settings.peak } : { ...base, secs: secsNow() });
             if (game === "race") expectRace = true;
           }
@@ -2447,7 +2498,13 @@
           } else if (k === "chapter") {
             const n = Number(v);
             if (!window.CHAPTERS || !window.CHAPTERS[n]) return;
-            settings.chapter = n;
+            if (!settings.several || !settings.chapters.includes(n)) settings.latest = n;
+            if (!settings.several) settings.chapters = [n];
+            else if (!settings.chapters.includes(n)) settings.chapters = MIX.clean(settings.chapters.concat(n));
+            else if (settings.chapters.length > 1) settings.chapters = settings.chapters.filter(x => x !== n);
+          } else if (k === "several") {
+            if (v === "all") { settings.several = true; settings.chapters = MIX.clean(Object.keys(window.CHAPTERS)); }
+            else { settings.several = !settings.several; if (!settings.several) settings.chapters = [settings.chapters.includes(settings.latest) ? settings.latest : settings.chapters[0]]; }
           } else if (k === "count") {
             settings.count = v === "all" ? "all" : Number(v) || 10;
           } else if (k === "secs") {

@@ -68,7 +68,7 @@
     P + " .ff-hud .ff-hint{font-family:var(--pixel);font-size:20px;text-transform:uppercase;letter-spacing:2px}",
     P + " .ff-clock{font-family:var(--pixel);font-size:22px;line-height:1;color:var(--text);margin-left:auto;padding:4px 10px;background:var(--panel);border:var(--line) solid var(--accent);box-shadow:var(--shadow);letter-spacing:1px}",
     P + " .ff-clock.low{color:var(--bad);border-color:var(--bad)}",
-    P + " .ff-route{display:flex;align-items:center;flex:1 1 100%;gap:0;min-height:18px}",
+    P + " .ff-route{display:flex;align-items:center;flex:1 1 100%;gap:0;min-height:18px;flex-wrap:wrap;row-gap:4px}",
     P + " .ff-stop{width:14px;height:14px;border-radius:0;border:var(--line) solid var(--mountain);background:var(--panel);flex:0 0 auto;image-rendering:pixelated}",
     P + " .ff-stop.cur{border-color:var(--accent-2);background:var(--accent-2);box-shadow:0 0 0 2px var(--bg),0 0 0 4px var(--accent-2)}",
     P + " .ff-stop.hit{background:var(--accent);border-color:var(--accent)}",
@@ -149,38 +149,48 @@
   window.registerMode({
     id: ID,
     name: "Gene Atlas Expedition",
-    tagline: "Pin the answer on a map of the chapter's key words. Many cards have more than one right answer, and rarer ones travel farther.",
+    tagline: "Pin the answer on a map of chapter key words. Many cards have more than one right answer, and rarer ones travel farther.",
     inspiredBy: "farflung.game",
     order: 2,
     mount: function (el, api) {
       var Q = api.data.questions;
 
       // ----- Build the map: unique answer words grouped by lecture video -----
+      // With several chapters, every chapter has its own map and its own rarities: key(q, word) keeps them apart.
+      var MIX = window.CHAPTER_MIX;
+      function key(q, w) { return (q.ch || 0) + ":" + w; }
       var regions = {}; // video -> [word]
+      var labels = {};  // video -> its name
+      var maps = {};    // chapter (0 = the only one) -> [video]
       var seen = {};
       Q.forEach(function (q) {
-        if (seen[q.word]) return;
-        seen[q.word] = true;
-        (regions[q.video] = regions[q.video] || []).push(q.word);
+        if (seen[key(q, q.word)]) return;
+        seen[key(q, q.word)] = true;
+        if (!regions[q.video]) {
+          regions[q.video] = [];
+          labels[q.video] = MIX.videoLabel(q);
+          (maps[q.ch || 0] = maps[q.ch || 0] || []).push(q.video);
+        }
+        regions[q.video].push(q.word);
       });
-      var videos = Object.keys(regions).sort(function (a, b) { return a - b; });
+      Object.keys(maps).forEach(function (c) { maps[c].sort(function (a, b) { return a - b; }); });
 
       // Valid answers per question + how many cards each word answers (rarity).
       var valid = {};
       var freq = {};
       Q.forEach(function (q) {
         var set = [q.word];
-        (q.also || []).forEach(function (w) { if (seen[w] && set.indexOf(w) < 0) set.push(w); });
+        (q.also || []).forEach(function (w) { if (seen[key(q, w)] && set.indexOf(w) < 0) set.push(w); });
         valid[q.id] = set;
-        set.forEach(function (w) { freq[w] = (freq[w] || 0) + 1; });
+        set.forEach(function (w) { freq[key(q, w)] = (freq[key(q, w)] || 0) + 1; });
       });
       function tierOf(q, w) {
         var set = valid[q.id];
-        if (set.length >= 2 && freq[w] === 1) {
-          var ones = set.filter(function (x) { return freq[x] === 1; });
+        if (set.length >= 2 && freq[key(q, w)] === 1) {
+          var ones = set.filter(function (x) { return freq[key(q, x)] === 1; });
           if (ones.length === 1) return "uncharted";
         }
-        var f = freq[w];
+        var f = freq[key(q, w)];
         if (f <= 1) return "elusive";
         if (f === 2) return "rare";
         if (f === 3) return "uncommon";
@@ -218,7 +228,7 @@
         }).join("");
         root.innerHTML =
           '<h2 class="ff-title px-title">Gene Atlas Expedition</h2>' +
-          '<p class="ff-sub">Travel across a map of this chapter’s answer words. Each stop is a concept-check question. Tap the word on the map that answers it, then drop your pin.</p>' +
+          '<p class="ff-sub">Travel across a map of ' + (api.chapters.length > 1 ? "each chapter’s" : "this chapter’s") + ' answer words. Each stop is a concept-check question. Tap the word on the map that answers it, then drop your pin.</p>' +
           '<div class="ff-panel px-panel"><ul class="ff-rules">' +
             "<li>Some questions have <b>more than one</b> right word on the map.</li>" +
             "<li>Words that answer lots of questions (like RNA) are <b>Common</b> and only go a short way. Words that answer just one or two are rarer and go <b>farther</b>.</li>" +
@@ -285,6 +295,7 @@
       }
 
       function routeHTML() {
+        if (S.deck.length > 40) return '<div class="ff-route" aria-hidden="true"></div>';   // too long to draw; "Stop 3 of 90" says it
         var parts = [];
         S.deck.forEach(function (q, idx) {
           var r = S.results[idx];
@@ -299,8 +310,8 @@
         var q = S.deck[S.i];
         S.selected = null; S.revealed = false; S.clueShown = false;
         var n = valid[q.id].length;
-        var mapHTML = videos.map(function (v) {
-          return '<div class="ff-region"><div class="ff-island"><span class="ff-rname">Isle ' + v + " · Video " + v + '</span><div class="ff-tiles">' +
+        var mapHTML = maps[q.ch || 0].map(function (v) {
+          return '<div class="ff-region"><div class="ff-island"><span class="ff-rname">Isle ' + (v % MIX.STEP) + " · " + labels[v] + '</span><div class="ff-tiles">' +
             regions[v].map(function (w) {
               return '<button type="button" class="ff-tile" data-w="' + w + '">' + esc(pretty(w)) + "</button>";
             }).join("") + "</div></div></div>";
@@ -311,7 +322,7 @@
             '<span class="ff-hint">Stop ' + (S.i + 1) + " of " + S.deck.length + "</span>" +
             (settings.clock ? '<span class="ff-clock"></span>' : "") +
             routeHTML() + "</div>" +
-          '<div class="ff-card"><div class="ff-cardtop"><span>Video ' + q.video + "</span><span>" +
+          '<div class="ff-card"><div class="ff-cardtop"><span>' + MIX.videoLabel(q) + "</span><span>" +
             (n > 1 ? n + " answers on the map" : "1 answer on the map") + "</span></div>" +
             '<p class="ff-q">' + esc(q.q) + "</p>" +
             '<div class="ff-cluebar"><button type="button" class="ff-link" data-act="clue">Show clue (half distance)</button></div>' +

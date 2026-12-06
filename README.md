@@ -1,6 +1,6 @@
 # Bio Study Arcade
 
-Pixel-art study games for intro biology, chapters 1-10 and 12-17. Pick a chapter, then a game:
+Pixel-art study games for intro biology, chapters 1-10 and 12-17. Pick a chapter (or **Pick several**), then a game:
 
 | Game | How it plays |
 |---|---|
@@ -53,6 +53,7 @@ System Settings > Privacy & Security > Local Network, then restart the server.
 
 | File | Job |
 |---|---|
+| `chapters.js` | Mixes several chapters into one set, for every game. |
 | `modes/vs.js` | The multiplayer screens. Talks to a room through an adapter from `net.js`. |
 | `net.js` | The adapters: `server.py` over HTTP, hosting in this browser, or joining another browser. |
 | `engine.js` | The room rules for online play. A port of `server.py`: change the rules in both. |

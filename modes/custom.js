@@ -232,7 +232,7 @@
       root.innerHTML = `
         <div class="gd-card">
           <h2>Gene Dive</h2>
-          <p class="gd-muted">Work through the Chapter ${api.chapter} concept check. Each question gives you three chances, and each one gives more help than the last.</p>
+          <p class="gd-muted">Work through the concept check${api.chapters.length > 1 ? "s" : ""} for ${api.chapterLabel}. Each question gives you three chances, and each one gives more help than the last.</p>
           <ol class="gd-steps">
             <li><b>1. Deep recall (+3):</b> type the answer from memory. Small typos are OK.</li>
             <li><b>2. Letter lab (+2):</b> stuck? Guess the key word from a clue. Green = right spot, yellow = in the word, gray = not in it.</li>
@@ -285,7 +285,7 @@
         </div>
         <div class="gd-card">
           <div class="gd-tags">
-            <span class="gd-tag">Video ${it.q.video}</span>
+            <span class="gd-tag">${window.CHAPTER_MIX.videoLabel(it.q)}</span>
             ${it.review ? '<span class="gd-tag review">Review: practice, no points</span>' : ""}
             ${!it.review && it.q.id === gemId ? '<span class="gd-tag gem">Golden question ×2</span>' : ""}
           </div>
@@ -419,7 +419,7 @@
       sfx("hint");
       const q = cur().q;
       const sameVid = api.shuffle(Q.filter(x => x.id !== q.id && x.video === q.video && !tooAlike(q, x)));
-      const others = api.shuffle(Q.filter(x => x.id !== q.id && x.video !== q.video && !tooAlike(q, x)));
+      const others = api.shuffle(Q.filter(x => x.id !== q.id && x.video !== q.video && window.CHAPTER_MIX.sameChapter(q, x) && !tooAlike(q, x)));
       const seen = new Set([q.a]);
       const distract = [];
       sameVid.slice(0, 2).concat(others, sameVid.slice(2)).forEach(x => {
@@ -525,7 +525,7 @@
       root.innerHTML = `
         <div class="gd-card">
           <h2>Dive complete</h2>
-          <p class="gd-muted">${isBest && prevBest != null ? "New best score! " : ""}${pct >= 80 ? "Excellent. You know this chapter well." : pct >= 50 ? "Good progress. Review the ones below, then dive again." : "Keep going. Every run moves your weak questions to the front."}</p>
+          <p class="gd-muted">${isBest && prevBest != null ? "New best score! " : ""}${pct >= 80 ? "Excellent. You know " + (api.chapters.length > 1 ? "these chapters" : "this chapter") + " well." : pct >= 50 ? "Good progress. Review the ones below, then dive again." : "Keep going. Every run moves your weak questions to the front."}</p>
           <div class="gd-stats">
             <div class="gd-stat"><b>${run.score}</b><span>score of ${run.maxScore}</span></div>
             <div class="gd-stat"><b>${run.tiers.recall}</b><span>deep recall</span></div>

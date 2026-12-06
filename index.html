@@ -41,7 +41,7 @@
       <g class="sfx-off"><rect x="0" y="12" width="2" height="1"/><rect x="1" y="11" width="2" height="1"/><rect x="2" y="10" width="2" height="1"/><rect x="3" y="9" width="2" height="1"/><rect x="4" y="8" width="2" height="1"/><rect x="5" y="7" width="2" height="1"/><rect x="6" y="6" width="2" height="1"/><rect x="7" y="5" width="2" height="1"/><rect x="8" y="4" width="2" height="1"/><rect x="9" y="3" width="2" height="1"/><rect x="10" y="2" width="2" height="1"/><rect x="11" y="1" width="2" height="1"/><rect x="12" y="0" width="1" height="1"/></g>
     </svg>
   </button>
-  <div id="mastery" class="mastery" title="Questions in this chapter answered correctly at least once"></div>
+  <div id="mastery" class="mastery" title="Questions answered correctly at least once"></div>
 </header>
 <main id="app"></main>
 
@@ -55,7 +55,8 @@
   // mount() renders into `el` and may return a cleanup function (called when leaving the mode). The multiplayer
   // modes also take opts.joinCode (from a #join-ABCDEF link) and hang two extras on their cleanup function:
   // cleanup.confirmLeave(button) -> false to ask for a second click, cleanup.join(code) -> true if handled.
-  // api = { data (current chapter), chapter (its number), record(qid, correct, chapterNum?), stats(), home(), shuffle(arr) }
+  // Several chapters can be picked at once: api.data is then a mix built by chapters.js (read its header).
+  // api = { data (current chapter or mix), chapters (numbers), chapter (its number, or "9+12" for a mix), chapterLabel, record(qid, correct, chapterNum?), stats(), home(), shuffle(arr) }
   window.MODES = [];
   window.registerMode = function (m) { window.MODES.push(m); };
 </script>
@@ -77,6 +78,7 @@
 <script src="data/ch15.js"></script>
 <script src="data/ch16.js"></script>
 <script src="data/ch17.js"></script>
+<script src="chapters.js"></script>
 <script src="modes/custom.js"></script>
 <script src="modes/farflung.js"></script>
 <script src="modes/wordle.js"></script>
@@ -145,8 +147,15 @@
   })();
 
   const nums = Object.keys(window.CHAPTERS).map(Number).sort((a, b) => a - b);
-  let current = Number(get(CH_KEY));
-  if (!window.CHAPTERS[current]) current = nums.includes(17) ? 17 : nums[0];
+  const MIX = window.CHAPTER_MIX;
+  let picked = MIX.clean((get(CH_KEY) || "").split(","));      // chapter numbers, in order; never empty
+  if (!picked.length) picked = [nums.includes(17) ? 17 : nums[0]];
+  let latest = picked[0];                                     // the chapter to keep when "Pick several" is turned off
+  let several = picked.length > 1;                             // chips add and remove instead of switching
+  let data = MIX.build(picked);
+  function pick(list) {
+    picked = list; data = MIX.build(picked); set(CH_KEY, picked.join(",")); showMenu();
+  }
 
   function chapterStats(n) { return loadAll()[n] || {}; }
   function mastered(n) {
@@ -155,17 +164,26 @@
   }
 
   const api = {
-    get data() { return window.CHAPTERS[current]; },
-    get chapter() { return current; },
+    get data() { return data; },
+    get chapters() { return picked; },
+    get chapter() { return picked.length > 1 ? picked.join("+") : picked[0]; },
+    get chapterLabel() { return MIX.label(picked); },
     record(qid, correct, chapterNum) {
-      const n = window.CHAPTERS[chapterNum] ? chapterNum : current;
+      const m = MIX.find(qid);                                 // a question from a mix names its own chapter
+      const n = m ? m.ch : window.CHAPTERS[chapterNum] ? chapterNum : picked[0];
+      if (m) qid = m.q.id;
       const all = loadAll();
       const p = all[n] || (all[n] = {});
       const r = p[qid] || { right: 0, wrong: 0 };
       if (correct) r.right++; else r.wrong++;
       p[qid] = r; saveAll(all); renderMastery();
     },
-    stats() { return chapterStats(current); },
+    stats() {
+      if (picked.length === 1) return chapterStats(picked[0]);
+      const all = loadAll(), out = {};
+      picked.forEach(n => Object.keys(all[n] || {}).forEach(id => { out[n * MIX.STEP + Number(id)] = all[n][id]; }));
+      return out;
+    },
     home() { showMenu(); },
     shuffle(arr) {
       const a = arr.slice();
@@ -175,10 +193,9 @@
   };
 
   function renderMastery() {
-    const c = window.CHAPTERS[current];
-    if (!c) { masteryEl.textContent = ""; return; }
-    const total = c.questions.length, done = mastered(current);
-    masteryEl.innerHTML = `<span class="bar"><span style="width:${(done / total) * 100}%"></span></span> Ch ${current}: ${done}/${total}`;
+    if (!data) { masteryEl.textContent = ""; return; }
+    const total = data.questions.length, done = picked.reduce((sum, n) => sum + mastered(n), 0);
+    masteryEl.innerHTML = `<span class="bar"><span style="width:${(done / total) * 100}%"></span></span> Ch ${MIX.ranges(picked)}: ${done}/${total}`;
   }
 
   function teardown() {
@@ -189,9 +206,9 @@
   }
 
   function chapterPicker() {
-    return `<nav class="chapters" aria-label="Choose a chapter">${nums.map(n => {
+    return `<nav class="chapters" aria-label="${several ? "Choose chapters" : "Choose a chapter"}">${nums.map(n => {
       const c = window.CHAPTERS[n], pct = Math.round((mastered(n) / c.questions.length) * 100);
-      return `<button class="chip ${n === current ? "on" : ""}" data-ch="${n}" title="Chapter ${n}: ${esc(c.title)} (${pct}% mastered)" aria-pressed="${n === current}">
+      return `<button class="chip ${picked.includes(n) ? "on" : ""}" data-ch="${n}" title="Chapter ${n}: ${esc(c.title)} (${pct}% mastered)" aria-pressed="${picked.includes(n)}">
         <span class="chip-n">${n}</span><span class="chip-bar"><span style="width:${pct}%"></span></span></button>`;
     }).join("")}</nav>`;
   }
@@ -203,14 +220,18 @@
     homeBtn.hidden = true;
     music("setIntensity", 0);
     renderMastery();
-    const c = window.CHAPTERS[current];
+    const c = data, name = MIX.label(picked);
     if (!c) { app.innerHTML = `<p class="error">No chapters loaded.</p>`; return; }
     const modes = window.MODES.slice().sort((a, b) => (a.order || 99) - (b.order || 99));
     app.innerHTML = `
       <section class="menu">
-        <p class="pick-label">Chapter</p>
+        <div class="pick-row">
+          <p class="pick-label">${several ? "Chapters" : "Chapter"}</p>
+          <button class="ghost pick-btn ${several ? "on" : ""}" id="severalBtn" aria-pressed="${several}">Pick several</button>
+          <button class="ghost pick-btn" id="allBtn">All</button>
+        </div>
         ${chapterPicker()}
-        <h2 class="ch-title">Chapter ${current}: ${esc(c.title)}</h2>
+        <h2 class="ch-title">${picked.length > 1 ? esc(name) : `${esc(name)}: ${esc(c.title)}`}</h2>
         <p class="lede">${c.questions.length} concept-check questions. ${esc(c.source || "")}</p>
         <div class="cards">
           ${modes.map((m, i) => `
@@ -221,21 +242,36 @@
               ${m.inspiredBy ? `<span class="card-insp">Inspired by ${esc(m.inspiredBy)}</span>` : ""}
             </button>`).join("")}
         </div>
-        <button class="ghost small" id="resetBtn">Reset Chapter ${current} progress</button>
+        <button class="ghost small" id="resetBtn">Reset ${esc(name)} progress</button>
       </section>`;
     app.querySelectorAll(".card").forEach(b => b.addEventListener("click", () => openMode(b.dataset.id)));
     app.querySelectorAll(".chip").forEach(b => b.addEventListener("click", () => {
-      const next = Number(b.dataset.ch);
-      sfx(next === current ? "click" : "select");
-      current = next; set(CH_KEY, String(current)); showMenu();
-      const on = app.querySelector(".chip.on"); if (on) on.focus();
+      const n = Number(b.dataset.ch), has = picked.includes(n);
+      sfx(has && picked.length === 1 ? "click" : "select");
+      if (!several || !has) latest = n;
+      if (!several) pick([n]);
+      else if (!has) pick(MIX.clean(picked.concat(n)));
+      else if (picked.length > 1) pick(picked.filter(x => x !== n));   // the last one stays
+      app.querySelector(`.chip[data-ch="${n}"]`).focus();
     }));
+    document.getElementById("severalBtn").addEventListener("click", () => {
+      sfx("click");
+      several = !several;
+      pick(several ? picked : [picked.includes(latest) ? latest : picked[0]]);
+      document.getElementById("severalBtn").focus();
+    });
+    document.getElementById("allBtn").addEventListener("click", () => {
+      sfx("select");
+      several = true;
+      pick(nums.slice());
+      document.getElementById("allBtn").focus();
+    });
     const resetBtn = document.getElementById("resetBtn");
     let armed = false;
     resetBtn.addEventListener("click", () => {
       sfx("click");
-      if (!armed) { armed = true; resetBtn.textContent = `Click again to clear Chapter ${current} progress`; return; }
-      const all = loadAll(); delete all[current]; saveAll(all);
+      if (!armed) { armed = true; resetBtn.textContent = `Click again to clear ${name} progress`; return; }
+      const all = loadAll(); picked.forEach(n => { delete all[n]; }); saveAll(all);
       armed = false; showMenu();
       const r = document.getElementById("resetBtn"); if (r) r.textContent = "Progress cleared";
     });
