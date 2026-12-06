@@ -1,4 +1,7 @@
-// Head-to-Head + Gene Dive Multiplayer: race other computers on the same network. Needs server.py running.
+// Head-to-Head + Gene Dive Multiplayer: race other people's computers. If server.py is serving this page, rooms
+// live there and everyone on the same Wi-Fi joins (LAN). If not, rooms are online: the host's browser runs the
+// room (engine.js) and guests connect to it directly (net.js). Everything below talks to either one through `net`.
+// Online, the other side is a stranger's browser: every state goes through safeState() before it is used.
 // One shared client registers two mode cards (see PROTOCOL.md): "vs" starts on the quick quiz,
 // "vsdive" starts on Summit Race (single-player Gene Dive per question, every solve climbs a plane
 // toward the peak, opponents' screens are shown live without their text). The host can switch the
@@ -43,6 +46,12 @@
     return u && r
       ? `<a href="https://github.com/${u[1]}/${r[1]}/archive/refs/heads/main.zip" style="color:var(--accent)">download the game</a>, unzip it,`
       : "get the game's folder (the one with server.py in it),";
+  }
+  // Same instructions on the "no server" help, collapsed under the online entry screen.
+  function lanHelp(title) {
+    return `<p><strong>On the host computer</strong>, ${repoLink()} then open a terminal in that folder and run:</p>
+            <pre>python3 server.py</pre>
+            <p class="vs-muted">It prints an address like <span class="vs-url">http://192.168.1.20:8000/</span>. Everyone on the same Wi-Fi opens that address in a browser, picks ${esc(title)}, and joins with the room code. If the Mac asks whether Python may accept incoming connections, choose Allow.</p>`;
   }
   function esc(s) {
     return String(s == null ? "" : s).replace(/[&<>"']/g, c => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" }[c]));
@@ -104,6 +113,14 @@
   .mode-vs input[type=text] { font: inherit; font-size: 16px; background: var(--bg); color: var(--text); border: var(--line, 2px) solid var(--panel-2); border-radius: 0; padding: 10px 12px; min-width: 0; flex: 1 1 160px; }
   .mode-vs input[type=text]:focus { outline: none; border-color: var(--accent); }
   .mode-vs .vs-code-in { font-family: var(--pixel, var(--mono)) !important; font-size: 26px !important; padding: 4px 12px !important; text-transform: uppercase; letter-spacing: 6px; flex: 0 1 130px; text-align: center; }
+  .mode-vs .vs-code-in.six { flex: 0 1 170px; }
+  .mode-vs .vs-share { font-size: 15px !important; color: var(--accent) !important; flex: 1 1 220px !important; }
+  .mode-vs .vs-note { border-left: 6px solid var(--accent-2); background: var(--bg); padding: 10px 12px; margin: 16px 0 0; font-size: 15px; line-height: 1.5; }
+  .mode-vs .vs-note p { margin: 0; } .mode-vs .vs-note p + p { margin-top: 6px; }
+  .mode-vs .vs-lan { margin-top: 16px; }
+  .mode-vs .vs-lan summary { font-family: var(--pixel, var(--mono)); font-size: 19px; letter-spacing: 1px; color: var(--muted); cursor: pointer; }
+  .mode-vs .vs-lan summary:focus-visible { outline: var(--line, 2px) solid var(--accent-2); outline-offset: 3px; }
+  .mode-vs .vs-err a { color: var(--accent); word-break: break-all; }
   .mode-vs .vs-btn { font-family: var(--pixel, var(--mono)); font-size: 22px; letter-spacing: 2px; text-transform: uppercase; background: var(--accent); color: var(--bg); border: var(--line, 2px) solid var(--accent); border-radius: 0; box-shadow: var(--shadow, 4px 4px 0 #050a14); padding: 6px 18px; min-height: 44px; cursor: pointer; }
   .mode-vs .vs-btn.alt { background: var(--panel-2); color: var(--text); border-color: var(--accent); }
   .mode-vs .vs-btn.ghosty { background: transparent; color: var(--muted); border-color: var(--muted); box-shadow: none; font-size: 19px; }
@@ -454,9 +471,97 @@
     });
   }
 
+  // ---- Online: never trust the other browser ------------------------------------------
+  // Rebuilds a state from known fields only, with every value coerced, whitelisted and bounded, so a
+  // hostile host can't inject markup, break a screen or freeze the page with huge data. Returns null if
+  // it isn't a usable state. `reject` (a regex) is dropped on purpose: recall is graded with this page's
+  // own chapter data when the question matches (localQ), else with the keywords alone.
+  const STATUSES = ["lobby", "question", "reveal", "done", "racing"];
+  const MAX_PEERS = 12, MAX_RESULTS = 400;
+  function sInt(v, lo, hi, dflt) { return typeof v === "number" && isFinite(v) ? Math.max(lo, Math.min(hi, Math.round(v))) : dflt; }
+  function sStr(v, max) { return typeof v === "string" ? v.slice(0, max).replace(/[\u0000-\u0008\u000b-\u001f\u007f-\u009f\u202a-\u202e\u2066-\u2069]/g, "") : ""; }
+  function sName(v) { return Array.from(sStr(v, 64).replace(/\s+/g, " ").trim()).slice(0, 16).join("") || "Player"; }
+  function sStep(v) { return v === 0 || v === 1 || v === 2 || v === 3 ? v : null; }
+  function sList(v, max) { return Array.isArray(v) ? v.slice(0, max) : []; }
+  function sObj(v) { return v && typeof v === "object" && !Array.isArray(v) ? v : null; }
+  function sGame(v) { return KNOWN_GAMES.includes(v) ? v : "quiz"; }
+  function sChapter(v) { return Number.isInteger(v) && v > 0 && v < 100 ? v : null; }
+  function safeTiles(v) { return sList(v, 6).map(r => sList(r, 11).map(c => c === "hit" || c === "near" ? c : "miss")); }
+  function safeLast(v) {
+    const l = sObj(v);
+    return l && { correct: l.correct === true, pts: sInt(l.pts, 0, 1000, 0), step: sStep(l.step), delta: sInt(l.delta, -1e5, 1e5, 0), alt: sInt(l.alt, 0, 1e5, 0),
+      n: sInt(l.n, 0, 1e9, 0), agoMs: sInt(l.agoMs, 0, 1e9, 0) };
+  }
+  function safeQuestion(v, open) {
+    const q = sObj(v);
+    if (!q) return null;
+    const choices = sList(q.choices, 6).map(c => sStr(c, 300));
+    if (choices.length < 2) return null;
+    const word = sStr(q.word, 20).toUpperCase();
+    const out = {
+      qid: sInt(q.qid, 0, 1e6, 0), q: sStr(q.q, 300), choices, word: /^[A-Z]{3,11}$/.test(word) ? word : "", clue: sStr(q.clue, 300),
+      keywords: sList(q.keywords, 8).filter(k => typeof k === "string").map(k => sStr(k, KEYWORD_MAX)), reject: null
+    };
+    if (!open) { out.correct = sInt(q.correct, -1, 5, -1); out.a = sStr(q.a, 300); }
+    return out;
+  }
+  function safeState(raw, code) {
+    const j = sObj(raw);
+    if (!j || !Array.isArray(j.players)) return null;
+    const status = STATUSES.includes(j.status) ? j.status : "unknown";
+    const game = sGame(j.game), race = game === "race";
+    const s = {
+      code, status, game, isHost: j.isHost === true, count: sInt(j.count, 0, MAX_QUESTIONS, 0), secs: sInt(j.secs, 0, 90, 0),
+      chapter: sChapter(j.chapter), chapterTitle: sStr(j.chapterTitle, 80), lanUrl: "", peak: PEAKS.includes(j.peak) ? j.peak : PEAK_DEFAULT, next: null,
+      players: sList(j.players, MAX_PEERS).map(sObj).filter(Boolean).map(p => {
+        const o = { name: sName(p.name), me: p.me === true, host: p.host === true, away: p.away === true, winner: p.winner === true, score: sInt(p.score, 0, 1e6, 0),
+          answered: p.answered === true, stage: sStep(p.stage) };
+        if (race) Object.assign(o, { alt: sInt(p.alt, 0, 1e5, 0), typing: p.typing === true, tiles: safeTiles(p.tiles), tries: sInt(p.tries, 0, 20, 0),
+          solved: sInt(p.solved, 0, 1e6, 0), misses: sInt(p.misses, 0, 1e6, 0), streak: sInt(p.streak, 0, 1e6, 0) });
+        if (p.last !== undefined) o.last = safeLast(p.last);
+        return o;
+      })
+    };
+    const n = sObj(j.next);
+    if (n) s.next = { game: sGame(n.game), chapter: sChapter(n.chapter), chapterTitle: sStr(n.chapterTitle, 80), count: sInt(n.count, 1, MAX_QUESTIONS, 10), secs: sInt(n.secs, 0, 90, 15),
+      peak: PEAKS.includes(n.peak) ? n.peak : PEAK_DEFAULT };
+    if (status === "question" || status === "reveal") {
+      s.question = safeQuestion(j.question, status === "question");
+      if (!s.question || !Number.isInteger(j.qi)) return null;
+      s.qi = sInt(j.qi, 0, MAX_QUESTIONS, 0);
+      s.remainingMs = sInt(j.remainingMs, 0, 120000, 0);
+      const a = sObj(j.myAnswer);
+      s.myAnswer = a && { correct: a.correct === true, pts: sInt(a.pts, 0, 1000, 0), step: sStep(a.step), choice: Number.isInteger(a.choice) ? sInt(a.choice, 0, 5, 0) : null };
+    }
+    if (status === "racing") {
+      const m = sObj(j.me);
+      const q = m && safeQuestion(m.question, true);
+      if (!q || !Number.isInteger(m.pos) || m.pos < 0) return null;
+      s.me = { pos: sInt(m.pos, 0, 1e9, 0), alt: sInt(m.alt, 0, 1e5, 0), streak: sInt(m.streak, 0, 1e6, 0), golden: m.golden === true, review: m.review === true, question: q };
+    }
+    if (status === "done") {
+      s.results = sList(j.results, MAX_RESULTS).map(sObj).filter(Boolean).map(r => ({
+        qid: sInt(r.qid, 0, 1e6, 0), q: sStr(r.q, 300), a: sStr(r.a, 300), correct: r.correct === true, step: sStep(r.step), delta: sInt(r.delta, -1e5, 1e5, 0),
+        golden: r.golden === true, review: r.review === true }));
+      if (race) { s.winner = j.winner ? sName(j.winner) : ""; s.winnerMe = j.winnerMe === true; }
+    }
+    return s;
+  }
+  // Replies to POSTs: the few fields the screens read.
+  function safeReply(raw) {
+    const j = sObj(raw) || {}, out = {};
+    if (typeof j.error === "string") out.error = sStr(j.error, 160);
+    if (typeof j.pid === "string" && j.pid.length <= 80) out.pid = j.pid;
+    ["correct", "golden", "review", "requeued", "won"].forEach(k => { if (typeof j[k] === "boolean") out[k] = j[k]; });
+    if (typeof j.delta === "number") out.delta = sInt(j.delta, -1e5, 1e5, 0);
+    if (typeof j.alt === "number") out.alt = sInt(j.alt, 0, 1e5, 0);
+    if (typeof j.a === "string") out.a = sStr(j.a, 300);
+    return out;
+  }
+
   function makeMount(defaultGame) {
     const TITLE = defaultGame === "race" ? "Gene Dive Multiplayer" : "Head-to-Head";
-    return function mount(el, api) {
+    return function mount(el, api, opts) {
       const style = document.createElement("style");
       style.textContent = CSS;
       el.appendChild(style);
@@ -472,6 +577,8 @@
       let deadline = 0, phaseMs = 1;
       let recorded = new Set();    // qi values already sent to api.record this game
       let firstQ = null;           // first qi this client saw while it was open, this game (null = none yet)
+      let openQ = { k: "", at: 0 };  // the question on screen, and since when
+      let sent = null;             // { step, text } the answer this player gave to it
       let prevStatus = "";
       // Host's choices for the next game. count is a number or "all".
       const settings = { game: GAMES.includes(defaultGame) ? defaultGame : "quiz", chapter: api.chapter, count: 10, secsBy: { quiz: SECS_DEFAULT.quiz, dive: SECS_DEFAULT.dive }, peak: PEAK_DEFAULT };
@@ -503,32 +610,49 @@
       let toast = null;            // { a, until } answer of my previous question
       let endArm = 0, giveArm = 0; // two-click confirms (time armed)
       let lastPass = 0;            // last "whoosh" for an overtake
+      // Where the room lives (net.js). LAN: one adapter for good. Online: one per room, null in between.
+      let online = false;          // no server.py here, so rooms run between browsers
+      let net = window.NET ? window.NET.lan() : null;
+      let connecting = null;       // AbortController while an online room is being opened
+      let joinCode = opts && typeof opts.joinCode === "string" ? opts.joinCode : "";   // prefilled from a #join- link
+      let lostSession = null;      // { code, pid } of an online room whose connection died, to pick up where we left off
+      let leaveArm = 0, leaveKey = "", leaveTimer = 0;   // two-click confirm for the online host (time armed, which button)
+      let copied = 0, copyTimer = 0;      // "Copied" / "select and copy" note under the share link
+      let copyNote = "";
 
       function savedName() { try { return localStorage.getItem(NAME_KEY) || ""; } catch (e) { return ""; } }
       function saveName(n) { try { localStorage.setItem(NAME_KEY, n); } catch (e) {} }
 
+      function hosting() { return online && !!net && net.kind === "host"; }
+      function offlineMsg() { return online ? "The connection to the host dropped. Reconnecting…" : "Can't reach the game server. Retrying…"; }
       function friendly(e) {
+        if (online) {
+          if (e && e.name === "AbortError") return "The host took too long to answer. Try again.";
+          return (e && (e.name === "NetError" || e.status) && e.message) || "Something went wrong. Try again.";
+        }
         if (e && e.name === "AbortError") return "The server took too long to answer. Try again.";
         if (e instanceof TypeError) return "Can't reach the game server. Is it still running?";
         return (e && e.message) || "Something went wrong.";
       }
 
       async function post(path, body) {
-        const c = new AbortController();
-        const timer = setTimeout(() => c.abort(), POST_TIMEOUT_MS);
-        try {
-          const r = await fetch(path, { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify(body), signal: c.signal });
-          const j = await r.json().catch(() => ({}));
-          if (!r.ok) { const err = new Error(j.error || "Server error (" + r.status + ")"); err.status = r.status; throw err; }
-          return j;
-        } finally { clearTimeout(timer); }
+        const r = await net.request("POST", path, body, { timeoutMs: POST_TIMEOUT_MS });
+        const j = online ? safeReply(r.json) : r.json || {};
+        if (!r.ok) { const err = new Error(j.error || "Server error (" + r.status + ")"); err.status = r.status; throw err; }
+        return j;
       }
 
       function sendLeave(s) {
-        if (!s) return;
-        try {
-          fetch("/api/leave", { method: "POST", keepalive: true, headers: { "Content-Type": "application/json" }, body: JSON.stringify(s) }).catch(() => {});
-        } catch (e) {}
+        if (!s || !net) return;
+        try { net.request("POST", "/api/leave", s, { keepalive: true }).catch(() => {}); } catch (e) {}
+      }
+      // Online only: hang up. For the host this closes the room (net.js tells the guests).
+      function hangUp() {
+        if (connecting) { connecting.abort(); connecting = null; }
+        if (!online || !net) return;
+        const a = net;
+        net = null;
+        try { a.close(); } catch (e) {}
       }
 
       // Replace the screen, keeping keyboard focus on the same control if it is still there.
@@ -597,24 +721,25 @@
       // ---- 1. Is the LAN server here? ---------------------------------------
       root.innerHTML = `<div class="px-panel vs-panel"><p class="vs-muted">Looking for the game server…</p></div>`;
       const ctrl = new AbortController();
-      const t = setTimeout(() => ctrl.abort(), 2500);
-      let probe;
-      try { probe = fetch("/api/info", { signal: ctrl.signal, cache: "no-store" }); }
-      catch (e) { probe = Promise.reject(e); }
-      probe
-        .then(r => r.ok ? r.json() : null)
-        .then(j => { clearTimeout(t); if (!alive) return; if (j && j.ok === true) { lanUrl = typeof j.lanUrl === "string" ? j.lanUrl : location.origin + "/"; showEntry(); } else showNoServer(); })
-        .catch(() => { clearTimeout(t); if (alive) showNoServer(); });
+      (net ? net.request("GET", "/api/info", null, { signal: ctrl.signal, timeoutMs: 2500 }) : Promise.reject(new Error("net.js missing")))
+        .then(r => {
+          if (!alive) return;
+          const j = r.ok ? r.json : null;
+          if (j && j.ok === true) { lanUrl = typeof j.lanUrl === "string" ? j.lanUrl : location.origin + "/"; showEntry(); } else showNoServer();
+        })
+        .catch(() => { if (alive) showNoServer(); });
 
+      // No server.py behind this page: play online instead.
       function showNoServer() {
         if (!alive) return;
+        online = true;
+        net = null;
+        if (window.NET && window.RoomEngine) { showEntry(); return; }
         root.innerHTML = `
           <div class="px-panel vs-panel">
-            <h2 class="px-title">${esc(TITLE)} needs the game server</h2>
-            <p class="vs-muted">Playing against other computers needs one computer to host. This page can't connect to other computers on its own.</p>
-            <p><strong>On the host computer</strong>, ${repoLink()} then open a terminal in that folder and run:</p>
-            <pre>python3 server.py</pre>
-            <p class="vs-muted">It prints an address like <span class="vs-url">http://192.168.1.20:8000/</span>. Everyone on the same Wi-Fi opens that address in a browser, picks ${esc(TITLE)}, and joins with the room code. If the Mac asks whether Python may accept incoming connections, choose Allow.</p>
+            <h2 class="px-title">${esc(TITLE)}</h2>
+            <p class="vs-muted">Part of the game didn't load, so online rooms aren't available. Reload the page to try again, or play on one Wi-Fi:</p>
+            ${lanHelp(TITLE)}
             <div class="vs-row"><button class="px-btn vs-btn alt" data-act="home">Back to modes</button></div>
           </div>`;
       }
@@ -622,6 +747,9 @@
       // ---- 2. Name + create / join -------------------------------------------
       function showEntry(err) {
         stopPolling();
+        hangUp();
+        clearTimeout(leaveTimer); if (leaveUndo) leaveUndo();
+        copied = 0;
         session = null; state = null; lastKey = ""; pending = null; offline = false; starting = false;
         hostSettled = false; dive = null;
         resetRace(); stopScene(); root.classList.remove("vs-wide");
@@ -629,6 +757,7 @@
         const blurb = defaultGame === "race"
           ? "Summit Race: Gene Dive against classmates, plus a biplane race up a mountain. Each question is the same Gene Dive you know: recall it from memory (+300 ft), crack the key word in the letter lab (+200 ft), or pick from four (+100 ft). A miss drops your plane back to the start. First to the peak wins. You see everyone's progress live, but never what they type."
           : "Everyone answers the same concept-check question at the same time. A right answer is worth 100 points plus up to 100 more for speed, and a streak adds a small bonus.";
+        if (online) { showOnlineEntry(blurb, err); return; }
         root.innerHTML = `
           <div class="px-panel vs-panel">
             <h2 class="px-title">${esc(TITLE)}</h2>
@@ -643,11 +772,107 @@
         code.addEventListener("keydown", e => { if (e.key === "Enter") act("join"); });
       }
 
+      // err: a message, or a net.js error (which may carry a link to the game's own site)
+      function showOnlineEntry(blurb, err) {
+        const msg = err && typeof err === "object" ? friendly(err) : err || "";
+        const link = err && typeof err === "object" && err.link === window.NET.SITE ? ` <a href="${esc(err.link)}" target="_blank" rel="noopener">${esc(err.link)}</a>` : "";
+        root.innerHTML = `
+          <div class="px-panel vs-panel">
+            <h2 class="px-title">${esc(TITLE)}</h2>
+            <p class="vs-muted">${esc(blurb)}</p>
+            <div class="vs-row"><span class="vs-label">Your name</span><input type="text" id="vsName" maxlength="16" placeholder="e.g. Sam" value="${esc(savedName())}"></div>
+            <div class="vs-row"><button class="px-btn vs-btn${joinCode ? " alt" : ""}" data-act="create">Create a room</button></div>
+            <div class="vs-row"><span class="vs-label">Or join</span><input type="text" id="vsCode" class="vs-code-in six" maxlength="6" placeholder="CODE" aria-label="6-letter room code" autocomplete="off" autocapitalize="characters" spellcheck="false" value="${esc(joinCode)}"><button class="px-btn vs-btn${joinCode ? "" : " alt"}" data-act="join">Join</button></div>
+            <div class="vs-err" id="vsErr" role="alert">${esc(msg)}${link}</div>
+            <div class="vs-note">
+              <p>Play with friends anywhere. The room runs in the host's browser, so the host has to keep this tab open.</p>
+              <p>Players' browsers connect directly, so people in a room can see each other's IP address. Play with people you know.</p>
+            </div>
+            <details class="vs-lan"><summary>No internet? Host on one Wi-Fi instead</summary>
+              ${lanHelp(TITLE)}
+            </details>
+          </div>`;
+        // preventDefault: the same Enter would otherwise press the Cancel button that takes the focus
+        const enterJoins = e => { if (e.key === "Enter") { e.preventDefault(); if (!e.repeat) act("join"); } };
+        root.querySelector("#vsCode").addEventListener("keydown", enterJoins);
+        // From a shared link the code is already there, so Enter after the name joins too.
+        if (joinCode) root.querySelector("#vsName").addEventListener("keydown", enterJoins);
+      }
+
+      function showConnecting(title, note) {
+        root.innerHTML = `
+          <div class="px-panel vs-panel">
+            <h2 class="px-title">${esc(title)}</h2>
+            <p class="vs-muted" role="status">${esc(note)}</p>
+            <div class="vs-row"><button class="px-btn vs-btn alt" data-act="cancel">Cancel</button></div>
+          </div>`;
+        const b = root.querySelector('[data-act="cancel"]');
+        if (b) b.focus();
+      }
+
+      // Online create / join: open the connection first, then the same create / join request as on LAN.
+      async function enterOnline(code) {
+        if (connecting || session) return;
+        const name = nameValue();
+        const ctl = connecting = new AbortController();
+        const mine = () => alive && connecting === ctl;
+        let a = null;
+        if (code) joinCode = code;
+        showConnecting(code ? "Connecting to " + code : "Opening a room", code ? "Finding the host's browser. This can take up to 30 seconds." : "Getting a room code…");
+        try {
+          a = code ? await window.NET.joinOnline(code, { signal: ctl.signal }) : await window.NET.hostOnline({ signal: ctl.signal });
+          if (!mine()) { a.close(); return; }
+          // Same room as the one whose connection just died: take our old seat back if the host still has it.
+          let pid = "";
+          const old = lostSession;
+          lostSession = null;
+          if (code && old && old.code === code) {
+            const r = await a.request("GET", "/api/state", { code, pid: old.pid }, { timeoutMs: POST_TIMEOUT_MS, signal: ctl.signal });
+            if (r.ok) pid = old.pid;
+          }
+          if (!pid) {
+            const r = await a.request("POST", code ? "/api/join" : "/api/create", code ? { code, name } : { name }, { timeoutMs: POST_TIMEOUT_MS, signal: ctl.signal });
+            const j = safeReply(r.json);
+            if (!r.ok || !j.pid) { const e = new Error(j.error || "The host's game gave an answer this page doesn't understand."); e.status = r.status; throw e; }
+            pid = j.pid;
+          }
+          if (!mine()) { a.request("POST", "/api/leave", { code: a.code, pid }, {}).catch(() => {}); a.close(); return; }
+          connecting = null;
+          net = a;
+          const sess = beginSession(a.code, pid);
+          a.onClosed(info => {
+            if (!alive || session !== sess) return;
+            if (info.reason === "lost") lostSession = { code: sess.code, pid: sess.pid };
+            else forgetCode();
+            showEntry(info.message);
+          });
+          if (session === sess) startPolling();
+        } catch (e) {
+          if (a) a.close();
+          if (!mine()) return;          // cancelled, or left the mode
+          connecting = null;
+          showEntry(e);
+        }
+      }
+
+      // Done with that room. Also drop its #join- link, or opening the same link again here would do nothing.
+      function forgetCode() {
+        joinCode = "";
+        if (/^#join-/i.test(location.hash)) try { history.replaceState(null, "", location.pathname + location.search); } catch (e) {}
+      }
+
       function nameValue() {
         const n = (root.querySelector("#vsName") || {}).value || "";
         const clean = n.trim().slice(0, 16);
         if (clean) saveName(clean);
         return clean || "Player";
+      }
+
+      function beginSession(code, pid) {
+        session = { code, pid };
+        recorded = new Set(); firstQ = null; prevStatus = ""; pending = null; offline = false; lastPhase = ""; lastTick = "";
+        hostSettled = false; dive = null; gameNo++; resetRace(); lobbyErr = ""; expectRace = false;
+        return session;
       }
 
       async function enter(path, body) {
@@ -657,9 +882,7 @@
         try {
           const j = await post(path, body);
           if (!alive) { sendLeave({ code: j.code, pid: j.pid }); return; }   // user left the mode meanwhile
-          session = { code: j.code, pid: j.pid };
-          recorded = new Set(); firstQ = null; prevStatus = ""; pending = null; offline = false; lastPhase = ""; lastTick = "";
-          hostSettled = false; dive = null; gameNo++; resetRace(); lobbyErr = ""; expectRace = false;
+          beginSession(j.code, j.pid);
           startPolling();
         } catch (e) {
           if (!alive) return;
@@ -685,22 +908,23 @@
         const sess = session;
         const c = new AbortController();
         inFlight = c;
-        const timer = setTimeout(() => c.abort(), POLL_TIMEOUT_MS);
         try {
-          const r = await fetch(`/api/state?code=${encodeURIComponent(sess.code)}&pid=${encodeURIComponent(sess.pid)}`, { signal: c.signal, cache: "no-store" });
-          const j = await r.json().catch(() => null);
+          const r = await net.request("GET", "/api/state", sess, { signal: c.signal, timeoutMs: POLL_TIMEOUT_MS });
           if (!alive || session !== sess) return;  // left, or switched rooms, while this was in flight
-          if (r.status === 404 || r.status === 403) { showEntry((j && j.error) || "Lost the room."); return; }
+          if (r.status === 404 || r.status === 403) { showEntry(online ? "You are no longer in that room. Join again if it is still open." : (r.json && r.json.error) || "Lost the room."); return; }
+          const j = online ? safeState(r.json, sess.code) : r.json;
           if (!r.ok || !j || !Array.isArray(j.players)) throw new Error("bad response");
-          if (offline) { offline = false; lastKey = ""; }   // back online: redraw to clear the retry note
+          if (offline) {                       // back online: redraw to clear the retry note
+            offline = false; lastKey = "";
+            const f = root.querySelector(".rc-foot"); if (f) f._k = "";
+          }
           onState(j);
         } catch (e) {
           if (alive && session === sess) {
             offline = true;
-            setNote("Can't reach the game server. Retrying…", true);
+            setNote(offlineMsg(), true);
           }
         } finally {
-          clearTimeout(timer);
           if (inFlight === c) inFlight = null;
         }
       }
@@ -746,6 +970,7 @@
         }
         prevStatus = j.status;
         if (j.status === "question" && firstQ === null) firstQ = j.qi;
+        if (j.status === "question" && openQ.k !== questionKey(j)) { openQ = { k: questionKey(j), at: Date.now() }; sent = null; }
         if (pending && (j.status !== "question" || j.qi !== pending.qi || j.myAnswer)) pending = null;
         state = j;
         if (typeof j.remainingMs === "number") {
@@ -765,7 +990,28 @@
         const mine = s.myAnswer;
         // Games from before chapters existed carry no chapter number; record nothing rather than guess.
         if (typeof s.chapter !== "number") return;
-        try { api.record(s.question.qid, !!(mine && mine.correct), s.chapter); } catch (e) {}
+        const correct = online && !hosting() ? checkedResult(s) : !!(mine && mine.correct);
+        if (correct !== null) record(s.question, correct, s.chapter);
+      }
+
+      // Someone else's browser must not write this player's saved progress: grade what was really answered here
+      // against this page's own data. null = don't record (nothing was answered, or it flashed by).
+      const MIN_OPEN_MS = 5000;
+      function questionKey(s) { return gameNo + "|" + s.qi + "|" + (s.question ? s.question.qid : ""); }
+      function ownGrade(local, step, text) { return step === 1 || step === 2 || (step !== 0 && text === local.a); }
+      function checkedResult(s) {
+        const local = localQ(s.chapter, s.question);
+        if (!local || openQ.k !== questionKey(s)) return null;
+        const was = openQ, mine = sent;
+        openQ = { k: "", at: 0 }; sent = null;       // one result per question shown
+        if (s.myAnswer) return mine ? ownGrade(local, mine.step, mine.text) : null;
+        return Date.now() - was.at >= MIN_OPEN_MS ? false : null;
+      }
+
+      // Online, only questions this page really has count toward saved progress.
+      function record(q, correct, chapter) {
+        if (online && !localQ(chapter, q)) return;
+        try { api.record(q.qid, correct, chapter); } catch (e) {}
       }
 
       function setNote(msg, withLeave) {
@@ -774,7 +1020,7 @@
         n.textContent = msg;
         if (withLeave && !root.querySelector('[data-act="leave"]')) {
           const b = document.createElement("button");
-          b.className = "px-btn vs-btn alt vs-note-btn"; b.dataset.act = "leave"; b.textContent = "Leave room";
+          b.className = "px-btn vs-btn alt vs-note-btn"; b.dataset.act = "leave"; b.textContent = leaveLabel("Leave room");
           n.appendChild(document.createTextNode(" ")); n.appendChild(b);
         }
       }
@@ -813,7 +1059,7 @@
         if (s.status === "lobby") setMusic(0);
         const key = JSON.stringify([s.status, s.qi, s.isHost, s.game || "", s.next || null, myAnswerFor(s),
           s.players.map(p => [p.name, p.score, p.answered, p.away, p.host, p.me, p.stage == null ? null : p.stage, p.alt, p.solved, p.misses, p.winner]),
-          settings, starting, dive ? [dive.id, dive.stage] : 0, s.winner || "", s.peak || 0, Array.isArray(s.results) ? s.results.length : -1, lobbyErr]);
+          settings, starting, dive ? [dive.id, dive.stage] : 0, s.winner || "", s.peak || 0, Array.isArray(s.results) ? s.results.length : -1, lobbyErr, hosting() && net.reachable]);
         if (key === lastKey) return;
         lastKey = key;
         if (s.status === "lobby") renderLobby(s);
@@ -884,22 +1130,81 @@
           ${(settings.game === "dive" || isRace) && left > 0 ? `<p class="vs-muted">${left} question${left === 1 ? "" : "s"} in this chapter can't be played as a dive and ${left === 1 ? "is" : "are"} left out.</p>` : ""}`;
       }
 
+      // Online lobby: the link friends open, and who has to stay.
+      function shareLink(code) {
+        const here = /^https?:$/.test(location.protocol) ? location.origin + location.pathname : window.NET.SITE;
+        return here + "#join-" + code;
+      }
+      function copyStatus() { return copied && Date.now() - copied < 4000 ? copyNote : ""; }
+      function shareHtml(s) {
+        return `
+            <div class="vs-row"><input type="text" class="vs-share" id="vsLink" readonly aria-label="Link to this room" value="${esc(shareLink(s.code))}"><button class="px-btn vs-btn alt" data-act="copy">Copy link</button></div>
+            <p class="vs-muted" id="vsCopied" role="status" style="min-height:1.5em;margin:6px 0 0">${esc(copyStatus())}</p>
+            <p class="vs-muted">Send the link to your friends. They can also open the game, choose Head-to-Head or Gene Dive Multiplayer, and type the code.</p>
+            ${hosting() ? `<div class="vs-note"><p>Keep this tab open. The room runs in your browser, so it closes for everyone if you leave or reload.</p>${net.reachable ? "" : "<p>The matchmaking service dropped. Everyone here can keep playing, but new players can't join until it reconnects.</p>"}</div>` : ""}`;
+      }
+      function copyLink() {
+        if (!session) return;
+        const link = shareLink(session.code);
+        const say = msg => {
+          if (!alive) return;
+          copied = Date.now(); copyNote = msg;
+          const n = root.querySelector("#vsCopied");
+          if (n) n.textContent = msg;
+          clearTimeout(copyTimer);
+          copyTimer = setTimeout(() => { const el = root.querySelector("#vsCopied"); if (el) el.textContent = copyStatus(); }, 4100);
+        };
+        const byHand = () => {          // no clipboard access: try the old way, else leave the link selected
+          const inp = root.querySelector("#vsLink");
+          let ok = false;
+          if (inp) { try { inp.focus(); inp.select(); ok = document.execCommand("copy"); } catch (e) { ok = false; } }
+          say(ok ? "Link copied." : "Couldn't copy it for you. The link is selected, so copy it yourself.");
+        };
+        let p = null;
+        try { p = navigator.clipboard && navigator.clipboard.writeText(link); } catch (e) { p = null; }
+        if (p && typeof p.then === "function") p.then(() => say("Link copied."), byHand); else byHand();
+      }
+
+      // ---- leaving as the online host closes the room for everyone: ask once more ----
+      const LEAVE_ASK = "Sure? Ends the room for all";
+      let leaveUndo = null;
+      function leaveArmed(key) { return hosting() && leaveKey === key && Date.now() - leaveArm < 3000; }
+      function leaveLabel(base, key) { return leaveArmed(key || "leave") ? LEAVE_ASK : base; }
+      // True if this click may go ahead; the first click of an online host only changes the button.
+      function confirmLeave(btn) {
+        const key = (btn && ((btn.dataset && btn.dataset.act) || btn.id)) || "leave";
+        if (!hosting() || !session) return true;
+        if (leaveArmed(key)) return Date.now() - leaveArm > 400;    // a double click is still the first click
+        const base = btn && btn.textContent;
+        clearTimeout(leaveTimer);
+        if (leaveUndo) leaveUndo();               // another button was armed: put its label back
+        leaveArm = Date.now(); leaveKey = key;
+        const ask = key === "homeBtn" ? "End room?" : LEAVE_ASK;   // the page header is narrow on phones
+        if (btn) btn.textContent = ask;
+        leaveUndo = () => { leaveUndo = null; leaveArm = 0; leaveKey = ""; if (btn && btn.textContent === ask) btn.textContent = base; };
+        leaveTimer = setTimeout(() => {
+          if (leaveUndo) leaveUndo();
+          if (alive && state && session) { lastKey = ""; const f = root.querySelector(".rc-foot"); if (f) f._k = ""; render(); }
+        }, 3000);
+        return false;
+      }
+
       function renderLobby(s) {
         swap(`
           <div class="px-panel vs-panel">
             <p class="vs-lbl">Room code</p>
             <div class="vs-codebox"><div class="vs-code px-title">${esc(s.code)}</div>${plane(s.code)}</div>
-            <p class="vs-muted">Others on this Wi-Fi open <span class="vs-url">${esc(s.lanUrl)}</span>, choose Head-to-Head or Gene Dive Multiplayer, and enter the code.</p>
+            ${online ? shareHtml(s) : `<p class="vs-muted">Others on this Wi-Fi open <span class="vs-url">${esc(s.lanUrl)}</span>, choose Head-to-Head or Gene Dive Multiplayer, and enter the code.</p>`}
           </div>
           <div class="px-panel vs-panel">
             <p class="vs-lbl">Pilots (${s.players.length})</p>
             ${playerList(s, false)}
             ${s.isHost ? `
               ${hostControls()}
-              <div class="vs-row"><button class="px-btn vs-btn" data-act="start" ${starting ? "disabled" : ""}>${starting ? "Starting…" : "Start game"}</button><button class="px-btn vs-btn alt" data-act="leave">Leave</button></div>
+              <div class="vs-row"><button class="px-btn vs-btn" data-act="start" ${starting ? "disabled" : ""}>${starting ? "Starting…" : "Start game"}</button><button class="px-btn vs-btn alt" data-act="leave">${leaveLabel("Leave")}</button></div>
               ${s.players.length < 2 ? '<p class="vs-muted">Waiting for someone to join. You can also start alone to practice.</p>' : ""}`
             : `${nextLine(s.next, s) ? `<p class="vs-next">${nextLine(s.next, s)}</p>` : ""}
-              <p class="vs-muted">Waiting for the host to start…</p><div class="vs-row"><button class="px-btn vs-btn alt" data-act="leave">Leave</button></div>`}
+              <p class="vs-muted">Waiting for the host to start…</p><div class="vs-row"><button class="px-btn vs-btn alt" data-act="leave">${leaveLabel("Leave")}</button></div>`}
             <div class="vs-err" id="vsErr">${esc(lobbyErr)}</div>
             <div class="vs-muted" id="vsNote"></div>
           </div>`);
@@ -1165,6 +1470,7 @@
         if (!sess) return;
         const qi = s.qi;
         pending = { qi, step };
+        sent = { step, text: choice != null ? s.question.choices[choice] : "" };
         if (choice != null) pending.choice = choice;
         if (step === 3) sfx("select");
         else if (step === 0) sfx("crash");
@@ -1270,7 +1576,7 @@
       function myStreak(s) { return s && s.me && typeof s.me.streak === "number" ? s.me.streak : 0; }
       // Stable keys for players (the server sends names, not ids); duplicate names get #2, #3…
       function playerKeys(players) {
-        const seen = {};
+        const seen = Object.create(null);
         return players.map(p => { if (p.me) return "@me"; const n = String(p.name); seen[n] = (seen[n] || 0) + 1; return n + "#" + seen[n]; });
       }
       function localQ(chapter, q) {
@@ -1518,7 +1824,8 @@
           wrongPick: step === 3 && !correct ? extra.chosen : "", note: extra.note || ""
         };
         it.view = "reveal";
-        if (typeof s.chapter === "number") { try { api.record(it.q.qid, correct, s.chapter); } catch (e) {} }
+        const own = online ? localQ(s.chapter, it.q) : null;
+        if (typeof s.chapter === "number") record(it.q, own ? ownGrade(own, step, extra.chosen) : correct, s.chapter);
         sfx(correct ? (outcome === "recall" ? "great" : "correct") : "wrong");
         if (correct && it.result.delta > 0) raceLater(() => sfx("climb"), 220);
         else if (it.result.fell) raceLater(() => sfx("crash"), 220);
@@ -1714,6 +2021,8 @@
         if (!items.length) {
           items.push({ k: "_solo", card: { cls: "rc-opp", html: `<p class="rc-solo" style="margin:0">No rivals yet. Classmates can join any time with code <b>${esc(s.code)}</b>. They start at the base, and their live screens show up here.</p>` } });
         }
+        const known = Object.keys(oppSeen);          // people come and go: forget the ones long gone
+        if (known.length > 100) known.forEach(k => { if (!items.some(x => x.k === k)) delete oppSeen[k]; });
         const have = new Map();
         Array.from(list.children).forEach(c => { have.set(c.dataset.k, c); });
         const want = new Set(items.map(x => x.k));
@@ -1961,9 +2270,9 @@
         const foot = wrap.querySelector(".rc-foot");
         if (foot && foot._k !== fk) {
           foot._k = fk;
-          foot.innerHTML = `<button class="px-btn vs-btn alt" data-act="leave">Leave race</button>
+          foot.innerHTML = `<button class="px-btn vs-btn alt" data-act="leave">${leaveLabel("Leave race")}</button>
             ${s.isHost ? `<button class="px-btn vs-btn ghosty" data-act="rend">${endArm && Date.now() - endArm < 3000 ? "Sure? Ends it for everyone" : "End race"}</button>` : ""}
-            <span class="vs-muted" id="vsNote">${offline ? "Can't reach the game server. Retrying…" : ""}</span>`;
+            <span class="vs-muted" id="vsNote">${offline ? offlineMsg() : ""}</span>`;
         }
         updateRaceMusic(s);
       }
@@ -1999,8 +2308,8 @@
               </div>`
             : `${nl ? `<p class="vs-next">${nl}</p>` : ""}<p class="vs-muted">Waiting for the host to pick the next round…</p>`}
             <div class="vs-row">
-              <button class="px-btn vs-btn alt" data-act="leave">Leave room</button>
-              <button class="px-btn vs-btn alt" data-act="home">Back to modes</button>
+              <button class="px-btn vs-btn alt" data-act="leave">${leaveLabel("Leave room")}</button>
+              <button class="px-btn vs-btn alt" data-act="home">${leaveLabel("Back to modes", "home")}</button>
             </div>
             <div class="vs-err" id="vsErr">${esc(lobbyErr)}</div>
             <div class="vs-muted" id="vsNote"></div>
@@ -2066,7 +2375,7 @@
         swap(`
           <div class="px-panel vs-panel">
             <h2 class="px-title">Unknown game screen</h2>
-            <p class="vs-muted">The game server sent a screen this page doesn't know (${esc(s.status)}${s.game ? ", game " + esc(s.game) : ""}). The server and this page may be different versions: reload this page, or restart server.py from the latest ch17-study folder.</p>
+            <p class="vs-muted">${online ? "The host's game sent a screen this page doesn't know. You may have different versions: everyone reloads the page, then the host makes a new room." : `The game server sent a screen this page doesn't know (${esc(s.status)}${s.game ? ", game " + esc(s.game) : ""}). The server and this page may be different versions: reload this page, or restart server.py from the latest ch17-study folder.`}</p>
             <div class="vs-row"><button class="px-btn vs-btn alt" data-act="leave">Leave room</button><button class="px-btn vs-btn alt" data-act="home">Back to modes</button></div>
             <div class="vs-muted" id="vsNote"></div>
           </div>`);
@@ -2105,7 +2414,17 @@
 
       async function act(name, btn) {
         if (!alive) return;
-        if (name === "home") { api.home(); return; }
+        if (name === "home") { if (confirmLeave(btn)) api.home(); return; }
+        if (name === "cancel") { if (connecting) showEntry(); return; }
+        if (online && !session) {
+          if (name === "create") return enterOnline("");
+          if (name === "join") {
+            const code = window.NET.cleanCode((root.querySelector("#vsCode") || {}).value);
+            if (!window.NET.validCode(code)) { showError(code.length === 6 && /^[A-Z]+$/.test(code) ? "Room codes never use I, L or O. Check the letters." : "Enter the 6-letter room code."); return; }
+            return enterOnline(code);
+          }
+          return;
+        }
         if (name === "create") return enter("/api/create", { name: nameValue() });
         if (name === "join") {
           const code = ((root.querySelector("#vsCode") || {}).value || "").trim().toUpperCase();
@@ -2114,7 +2433,12 @@
         }
         const sess = session;
         if (!sess) return;
-        if (name === "leave") { sendLeave(sess); showEntry(); return; }
+        if (name === "leave") {
+          if (!confirmLeave(btn)) return;
+          forgetCode();
+          sendLeave(sess); showEntry(); return;
+        }
+        if (name === "copy") { copyLink(); return; }
         if (name === "set") {
           const k = btn.dataset.k, v = btn.dataset.v;
           if (k === "game") {
@@ -2146,6 +2470,7 @@
           if (!state || state.status !== "question" || myAnswerFor(state)) return;
           const qi = state.qi, choice = Number(btn.dataset.i);
           pending = { qi, choice };
+          sent = { step: 3, text: state.question.choices[choice] };
           sfx("select");
           root.querySelectorAll(".vs-choice").forEach(b => { b.disabled = true; });
           btn.classList.add("picked");
@@ -2244,22 +2569,26 @@
         if (b && !b.disabled) { e.preventDefault(); act("answer", b); }
       }
       // Closing or reloading the tab: leave the room so the host role moves on and nobody waits on a ghost.
-      function onPageHide() { if (session) { sendLeave(session); showEntry(); } }
+      function onPageHide() { if (session) { sendLeave(session); showEntry(); } else if (connecting) showEntry(); }
+      // The online host is about to close or reload the tab with others in the room: let the browser ask first.
+      function onBeforeUnload(e) { if (session && hosting() && state && state.players.length > 1) { e.preventDefault(); e.returnValue = ""; } }
       root.addEventListener("click", onClick);
       root.addEventListener("submit", onSubmit);
       root.addEventListener("input", onInput);
       document.addEventListener("keydown", onKey);
       window.addEventListener("pagehide", onPageHide);
+      window.addEventListener("beforeunload", onBeforeUnload);
 
-      return function cleanup() {
+      function cleanup() {
         const s = session;
         alive = false;
         try {
-          clearTimeout(t);
           ctrl.abort();
+          clearTimeout(leaveTimer); clearTimeout(copyTimer);
           stopPolling();
           document.removeEventListener("keydown", onKey);
           window.removeEventListener("pagehide", onPageHide);
+          window.removeEventListener("beforeunload", onBeforeUnload);
           root.removeEventListener("click", onClick);
           root.removeEventListener("submit", onSubmit);
           root.removeEventListener("input", onInput);
@@ -2268,23 +2597,34 @@
         } catch (e) {}
         session = null; state = null; dive = null; race = null; prog = null;
         sendLeave(s);
+        hangUp();
+      }
+      // For the shell (index.html): ask before the Modes button ends an online room, and take a #join- link
+      // that arrives while this mode is open.
+      cleanup.confirmLeave = btn => confirmLeave(btn);
+      cleanup.join = code => {
+        if (session || connecting) { setNote("You are already in a room. Leave it first to join another."); return true; }
+        joinCode = code;
+        if (online) showEntry();
+        return true;
       };
+      return cleanup;
     };
   }
 
   window.registerMode({
     id: "vs",
     name: "Head-to-Head",
-    tagline: "Race classmates on the same Wi-Fi. Everyone gets the same question on the same clock; the fastest right answer scores the most.",
-    inspiredBy: "local multiplayer",
+    tagline: "Race friends online or on the same Wi-Fi. Everyone gets the same question on the same clock; the fastest right answer scores the most.",
+    inspiredBy: "multiplayer quiz nights",
     order: 5,
     mount: makeMount("quiz")
   });
   window.registerMode({
     id: "vsdive",
     name: "Gene Dive Multiplayer",
-    tagline: "Summit Race: Gene Dive against classmates on the same Wi-Fi. Every solve climbs your biplane, a miss drops it to the start, first to the peak wins. Watch rivals' progress live, never what they type.",
-    inspiredBy: "local multiplayer + Gene Dive + krillion.io",
+    tagline: "Summit Race: Gene Dive against friends, online or on the same Wi-Fi. Every solve climbs your biplane, a miss drops it to the start, first to the peak wins. Watch rivals' progress live, never what they type.",
+    inspiredBy: "Gene Dive + krillion.io",
     order: 6,
     mount: makeMount("race")
   });

@@ -51,8 +51,10 @@
   window.CHAPTERS = {};
   window.registerChapter = function (c) { if (c && typeof c.num === "number") window.CHAPTERS[c.num] = c; };
   // ---- Mode contract -------------------------------------------------------
-  // Each file in modes/ calls window.registerMode({ id, name, tagline, inspiredBy, order, mount(el, api) }).
-  // mount() renders into `el` and may return a cleanup function (called when leaving the mode).
+  // Each file in modes/ calls window.registerMode({ id, name, tagline, inspiredBy, order, mount(el, api, opts) }).
+  // mount() renders into `el` and may return a cleanup function (called when leaving the mode). The multiplayer
+  // modes also take opts.joinCode (from a #join-ABCDEF link) and hang two extras on their cleanup function:
+  // cleanup.confirmLeave(button) -> false to ask for a second click, cleanup.join(code) -> true if handled.
   // api = { data (current chapter), chapter (its number), record(qid, correct, chapterNum?), stats(), home(), shuffle(arr) }
   window.MODES = [];
   window.registerMode = function (m) { window.MODES.push(m); };
@@ -79,6 +81,8 @@
 <script src="modes/farflung.js"></script>
 <script src="modes/wordle.js"></script>
 <script src="modes/krillion.js"></script>
+<script src="engine.js"></script>
+<script src="net.js"></script>
 <script src="modes/vs.js"></script>
 <script>
 (function () {
@@ -87,6 +91,7 @@
   const CH_KEY = "bio-chapter";
   const app = document.getElementById("app");
   const homeBtn = document.getElementById("homeBtn");
+  const HOME_LABEL = homeBtn.textContent;
   const masteryEl = document.getElementById("mastery");
   let cleanup = null;
   const sfxBtn = document.getElementById("sfxBtn");
@@ -193,6 +198,8 @@
 
   function showMenu() {
     teardown();
+    homeBtn.textContent = HOME_LABEL;
+    clearJoinLink();
     homeBtn.hidden = true;
     music("setIntensity", 0);
     renderMastery();
@@ -234,20 +241,45 @@
     });
   }
 
-  function openMode(id) {
+  // "#join-ABCDEF" (the link an online host shares) opens Gene Dive Multiplayer with the code filled in.
+  // The player still picks a name and presses Join. The host's chosen game decides what is played.
+  function linkCode() {
+    const m = /^#join-([a-z]{6})$/i.exec(location.hash);
+    return m ? m[1].toUpperCase() : "";
+  }
+  function clearJoinLink() {            // so the same link works again later, and a reload stays on the menu
+    if (!/^#join-/i.test(location.hash)) return;
+    try { history.replaceState(null, "", location.pathname + location.search); } catch (e) {}
+  }
+  function openJoinLink() {
+    const code = linkCode();
+    if (!code) return false;
+    if (cleanup && typeof cleanup.join === "function" && cleanup.join(code)) return true;
+    openMode("vsdive", { joinCode: code });
+    return true;
+  }
+  window.addEventListener("hashchange", openJoinLink);
+
+  function openMode(id, opts) {
     const m = window.MODES.find(x => x.id === id);
     if (!m) return;
     teardown();
+    homeBtn.textContent = HOME_LABEL;
     homeBtn.hidden = false;
     app.className = "mode mode-" + id;
     music("setIntensity", 1);   // modes may override after mount
     sfx("start");
-    try { cleanup = m.mount(app, api) || null; }
+    try { cleanup = m.mount(app, api, opts || {}) || null; }
     catch (e) { console.error(e); app.innerHTML = `<p class="error">This mode hit an error: ${esc(e.message)}</p>`; }
   }
 
-  homeBtn.addEventListener("click", () => { sfx("click"); showMenu(); });
-  showMenu();
+  homeBtn.addEventListener("click", () => {
+    sfx("click");
+    if (cleanup && typeof cleanup.confirmLeave === "function" && !cleanup.confirmLeave(homeBtn)) return;
+    showMenu();
+  });
+  renderMastery();
+  if (!openJoinLink()) showMenu();
 })();
 </script>
 </body>
