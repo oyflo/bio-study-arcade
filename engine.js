@@ -31,7 +31,8 @@
   const SECS_DEFAULT = { quiz: 15, dive: 60, race: 60 };
   const DIVE_BASE = [0, 300, 200, 100];   // by step: points for recall / letter lab / picking
   const RACE_CLIMB = [0, 300, 200, 100];  // by step: ft for recall / letter lab / correct pick; golden x2
-  const PEAKS = [1000, 1500, 2500];
+  const PEAKS = [1000, 1500, 2500, 10000];                        // 10000 = the long "Space race"
+  const STAGE_STARTS = { 10000: [0, 2500, 4000, 6000, 8000] };    // ft where a miss lands, by peak; any other peak: only 0
   const PEAK_DEFAULT = 1500;
   const REVIEW_GAP = 4;           // a miss or pick-only answer comes back this many questions later
   const MAX_HISTORY = 400;        // answers kept per racer: a guest giving up nonstop must not grow memory or results
@@ -136,6 +137,8 @@
   const pickSecs = (game, secs) => (SECS_OPTIONS[game].includes(secs) ? secs : SECS_DEFAULT[game]);
   const pickChapter = (ch) => (isInt(ch) && ch > 0 && ch < 100 ? ch : null);
   const pickPeak = (peak) => (PEAKS.includes(peak) ? peak : PEAK_DEFAULT);
+  /** Where a complete miss at alt lands: the highest stage start not above it. */
+  const stageStart = (peak, alt) => Math.max(...(STAGE_STARTS[peak] || [0]).filter((s) => s <= alt));
   const pickTitle = (t) => head(text(t), 80);
 
   /** word/clue/keywords/reject for a Gene Dive question, or null if any is bad. */
@@ -270,7 +273,8 @@
 
   /** Race answer for the caller's current question.
       step 1 recall / 2 letter lab (client graded) climb 300 / 200; step 3 pick (graded here) climbs 100 or is a
-      complete miss; step 0 gave up = complete miss (back to alt 0). The golden question climbs double.
+      complete miss; step 0 gave up = complete miss. The golden question climbs double.
+      A complete miss falls to the start of the current stage (stageStart): alt 0 except in the Space race.
       Misses and pick-only answers come back REVIEW_GAP questions later (once; review copies don't requeue). */
   function raceAnswer(room, pid, me, d, now) {
     const { pos, step, choice } = d;
@@ -290,8 +294,9 @@
       r.solved += 1;
       r.streak += 1;
     } else {
-      delta = 0 - r.alt;           // complete miss: back to the start
-      r.alt = 0;
+      const start = stageStart(room.peak, r.alt);
+      delta = start - r.alt;       // complete miss: back to the start of the stage
+      r.alt = start;
       r.misses += 1;
       r.streak = 0;
     }
@@ -618,7 +623,7 @@
     }
 
     function get(path, body) {
-      if (path === "/api/info") return [200, { ok: true, lanUrl: "" }];
+      if (path === "/api/info") return [200, { ok: true, lanUrl: "", peaks: PEAKS }];
       if (path !== "/api/state") return [404, { error: "Unknown endpoint" }];
       const { code, pid } = isDict(body) ? body : {};
       const me = room && isStr(code) && code.toUpperCase() === roomCode && room.players.get(pid);

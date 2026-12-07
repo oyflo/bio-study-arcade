@@ -36,7 +36,8 @@ SECS_DEFAULT = {"quiz": 15, "dive": 60, "race": 60}
 DIVE_BASE = {1: 300, 2: 200, 3: 100}   # points for solving by recall / letter lab / picking
 # Summit Race (game "race", PROTOCOL.md v2 + v3): Gene Dive per question, but every solve climbs.
 RACE_CLIMB = {1: 300, 2: 200, 3: 100}  # ft for recall / letter lab / correct pick; golden question x2
-PEAKS = (1000, 1500, 2500)
+PEAKS = (1000, 1500, 2500, 10000)      # 10000 = the long "Space race"
+STAGE_STARTS = {10000: (0, 2500, 4000, 6000, 8000)}   # ft where a miss lands, by peak; any other peak: only 0
 PEAK_DEFAULT = 1500
 REVIEW_GAP = 4           # a miss or pick-only answer comes back this many questions later (as in Gene Dive)
 TYPING_SECS = 1.5        # "typing" shows this long after the last typing ping
@@ -98,6 +99,11 @@ def pick_chapter(ch):
 
 def pick_peak(peak):
     return peak if is_int(peak) and peak in PEAKS else PEAK_DEFAULT
+
+
+def stage_start(peak, alt):
+    """Where a complete miss at alt lands: the highest stage start not above it."""
+    return max(s for s in STAGE_STARTS.get(peak, (0,)) if s <= alt)
 
 
 # ---------- Summit Race helpers (all run under LOCK) ----------
@@ -374,7 +380,7 @@ class Handler(SimpleHTTPRequestHandler):
     def do_GET(self):
         u = urlparse(self.path)
         if u.path == "/api/info":
-            return self.send_json(200, {"ok": True, "lanUrl": lan_url()})
+            return self.send_json(200, {"ok": True, "lanUrl": lan_url(), "peaks": list(PEAKS)})
         if u.path == "/api/state":
             qs = parse_qs(u.query)
             code = (qs.get("code") or [""])[0].upper()
@@ -608,7 +614,8 @@ class Handler(SimpleHTTPRequestHandler):
     def race_answer(room, pid, me, d, now):
         """Race answer for the caller's current question.
         step 1 recall / 2 letter lab (client graded) climb 300 / 200; step 3 pick (server graded) climbs 100
-        or is a complete miss; step 0 gave up = complete miss (back to alt 0). Golden question climbs double.
+        or is a complete miss; step 0 gave up = complete miss. Golden question climbs double.
+        A complete miss falls to the start of the current stage (stage_start): alt 0 except in the Space race.
         Misses and pick-only answers come back REVIEW_GAP questions later (once; review copies don't requeue)."""
         pos, step, choice = d.get("pos"), d.get("step"), d.get("choice")
         if not is_int(pos) or not is_int(step) or step not in (0, 1, 2, 3):
@@ -633,8 +640,9 @@ class Handler(SimpleHTTPRequestHandler):
             r["solved"] += 1
             r["streak"] += 1
         else:
-            delta = -r["alt"]          # complete miss: back to the start
-            r["alt"] = 0
+            start = stage_start(peak, r["alt"])
+            delta = start - r["alt"]   # complete miss: back to the start of the stage
+            r["alt"] = start
             r["misses"] += 1
             r["streak"] = 0
         requeued = False
