@@ -31,8 +31,10 @@
   const EXAM_SECS = 30;                           // exam questions take longer to read
   const STEP_NAME = { 1: "Recall", 2: "Letters", 3: "Pick", 0: "Gave up" };
   // Summit Race (PROTOCOL.md v2 + v3). Same rules and wording as solo Gene Dive (modes/custom.js).
-  const PEAKS = [1000, 1500, 2500];
+  const SPACE_PEAK = 10000;      // the long Space race: a miss only falls to the start of the world you are in
+  const PEAKS = [1000, 1500, 2500, SPACE_PEAK];
   const PEAK_DEFAULT = 1500;
+  const STAGES = [[0, "Earth", "on Earth"], [2500, "Space", "in space"], [4000, "Moon", "on the Moon"], [6000, "Mars", "on Mars"], [8000, "Titan", "on Titan"]];   // STAGE_STARTS in server.py and engine.js
   const CLIMB = { recall: 300, letters: 200, choice: 100 };
   const RACE_TIER = {
     recall: { name: "Deep recall", cls: "deep" },
@@ -40,6 +42,19 @@
     choice: { name: "Picked it", cls: "shallow" },
     miss: { name: "Missed", cls: "miss" }
   };
+  /** The stage of the race at this altitude: { at: where a complete miss lands, name, where }. Short races have only one. */
+  function stageOf(peak, alt) {
+    const st = (peak === SPACE_PEAK ? STAGES : STAGES.slice(0, 1)).filter(x => x[0] <= alt).pop() || STAGES[0];
+    return { at: st[0], name: st[1], where: st[2] };
+  }
+  /** The scenery world at this altitude. earth: three Earth ranges, one for each third of the way up (in the Space race, up to 2,500 ft). */
+  const SPACE_WORLDS = [[8000, "titan"], [6000, "mars"], [4000, "moon"], [3250, "orbit"], [2500, "edge"]];
+  function worldAt(peak, alt, earth) {
+    const far = peak === SPACE_PEAK && SPACE_WORLDS.find(w => alt >= w[0]);
+    return far ? far[1] : earth[Math.min(2, Math.floor(alt / (peak === SPACE_PEAK ? STAGES[1][0] : peak) * 3))];
+  }
+  function fmtFt(n) { return String(Math.round(Number(n) || 0)).replace(/\B(?=(\d{3})+(?!\d))/g, ","); }
+  function peakName(p) { return fmtFt(p) + " ft" + (p === SPACE_PEAK ? " (space)" : ""); }
   const TYPING_PING_MS = 1000;   // at most one "typing" progress post per second (never text or length)
 
   // On GitHub Pages (user.github.io/repo/), link to the repo's download; elsewhere just name the folder.
@@ -72,28 +87,10 @@
     return h % PLANE_COLORS.length;
   }
   function planeColor(name) { return PLANE_COLORS[planeIdx(name)]; }
-  // Canvas can't use var(): read the ART.md tokens (same fallbacks as modes/krillion.js).
-  function readColors() {
-    const cs = getComputedStyle(document.documentElement);
-    const g = (n, f) => { const v = (cs.getPropertyValue(n) || "").trim(); return /^#[0-9a-f]{6}$/i.test(v) ? v : f; };
-    return {
-      skyTop: g("--sky-top", "#4f9fe0"), skyMid: g("--sky-mid", "#8cc8f0"), skyBot: g("--sky-bot", "#d8eefa"),
-      cloud: g("--cloud", "#ffffff"), cloudShade: g("--cloud-shade", "#c9e3f5"),
-      mountain: g("--mountain", "#3b5a7a"), mountainDark: g("--mountain-dark", "#24405e"), snow: g("--snow", "#f4f8ff"),
-      grass: g("--grass", "#5fae6b"), bg: g("--bg", "#0b1526"), panel2: g("--panel-2", "#16294a"),
-      text: g("--text", "#e8f1ff"), muted: g("--muted", "#7d93b8"), accent: g("--accent", "#4de3ff"),
-      sun: g("--accent-2", "#ffd76a"), pink: g("--accent-3", "#ff5d8f"), good: g("--good", "#6ee7a0"), bad: g("--bad", "#ff5d6c")
-    };
-  }
-  function mix(a, b, t) {
-    const p = h => { const m = /^#([0-9a-f]{6})$/i.exec(h); if (!m) return null; const v = parseInt(m[1], 16); return [v >> 16, (v >> 8) & 255, v & 255]; };
-    const A = p(a), B = p(b);
-    if (!A || !B) return a;
-    return "#" + A.map((x, i) => Math.round(x + (B[i] - x) * t).toString(16).padStart(2, "0")).join("");
-  }
-  // Same order as PLANE_COLORS, so a pilot's canvas plane matches their little SVG plane.
-  function canvasPlaneColor(C, name) {
-    return [C.sun, C.pink, C.accent, C.good, C.bad, C.snow, C.grass, C.skyMid][planeIdx(name)];
+  // The scenery needs a plain colour instead of var(): read the token, so a rival's plane matches their little SVG plane.
+  function planeHex(name) {
+    const v = getComputedStyle(document.documentElement).getPropertyValue(/--[\w-]+/.exec(planeColor(name))[0]).trim();
+    return /^#[0-9a-f]{6}$/i.test(v) ? v : "#7d93b8";
   }
   function plane(name) {
     const c = planeColor(name);
@@ -259,6 +256,7 @@
   .mode-vs .rc-ladder span.on { background: var(--accent); border-color: var(--accent); color: var(--bg); box-shadow: 3px 3px 0 #050a14; }
   .mode-vs .rc-ladder span.done { text-decoration: line-through; opacity: .5; background: transparent; }
   .mode-vs input.rc-input { width: 100%; flex: none; min-height: 48px; font: inherit; font-size: 17px; color: var(--text); background: var(--bg); border: var(--line, 2px) solid var(--muted); border-radius: 0; padding: 10px 12px; box-shadow: inset 3px 3px 0 #050a14; }
+  .mode-vs .rc-race .rc-q, .mode-vs .rc-race .rc-input { scroll-margin: 110px 0 76px; }   /* clear of the top bar, with the Check button below */
   .mode-vs input.rc-input:focus { outline: none; border-color: var(--accent); }
   .mode-vs .rc-input::placeholder { color: var(--muted); }
   .mode-vs .rc-note { margin: 0 0 12px; padding: 10px 12px; border-radius: 0; background: var(--panel-2); border-left: 6px solid var(--warn); font-size: 15px; }
@@ -303,7 +301,24 @@
   /* ---- Summit Race: shared scene + my Gene Dive panel (copied from modes/custom.js, rc- prefix) + opponents ---- */
   .mode-vs .rc-race { display: grid; grid-template-columns: minmax(0, 1fr) 260px; grid-template-areas: "scene scene" "me opp" "foot foot"; gap: 14px; align-items: start; }
   .mode-vs .rc-scene { grid-area: scene; position: relative; border: var(--line, 2px) solid var(--accent); box-shadow: var(--shadow, 4px 4px 0 #050a14); background: var(--bg); }
-  .mode-vs .rc-scene canvas { display: block; width: 100%; height: auto; aspect-ratio: 480 / 150; image-rendering: pixelated; image-rendering: crisp-edges; }
+  .mode-vs .rc-view { position: relative; overflow: hidden; container-type: inline-size; }
+  .mode-vs .rc-view canvas { display: block; width: 100%; height: auto; image-rendering: pixelated; image-rendering: crisp-edges; }
+  .mode-vs .rc-view.rc-shake canvas { animation: rc-shake .3s steps(4); }
+  .mode-vs .rc-ruler { position: absolute; top: 0; right: 0; bottom: 0; width: max(5.3125%, 43px); background: var(--bg); border-left: var(--line, 2px) solid var(--panel-2); pointer-events: none; font-family: var(--pixel, var(--mono)); font-size: clamp(10px, 1.5cqw, 15px); line-height: 1; letter-spacing: 0; color: var(--muted); }
+  .mode-vs .rc-track { position: absolute; left: 10px; right: 0; top: 7%; bottom: 7%; border-left: 2px solid var(--muted); }
+  .mode-vs .rc-track > * { position: absolute; }
+  .mode-vs .rc-tick { left: 0; width: 4px; font-style: normal; height: 2px; margin-bottom: -1px; background: currentColor; }
+  .mode-vs .rc-tick b { position: absolute; left: 6px; top: 1px; transform: translateY(-50%); font-weight: 400; white-space: nowrap; }
+  .mode-vs .rc-tick small { display: block; font-size: .85em; }
+  .mode-vs .rc-tick.stage { color: var(--text); } .mode-vs .rc-tick.top { color: var(--accent-2); }
+  .mode-vs .rc-mark { left: -8px; width: 6px; height: 6px; margin-bottom: -3px; transition: bottom .5s steps(10); }
+  .mode-vs .rc-mark.away { opacity: .45; }
+  .mode-vs .rc-mark.me { left: -11px; width: 10px; height: 8px; margin-bottom: -4px; background: var(--accent-2); box-shadow: 0 0 0 1px var(--bg); z-index: 1; }
+  .mode-vs .rc-banner { position: absolute; left: 0; right: 0; bottom: 8%; text-align: center; pointer-events: none; font-family: var(--pixel, var(--mono)); font-size: clamp(16px, 3.4cqw, 34px); line-height: 1.1; letter-spacing: 1px; text-transform: uppercase; }
+  .mode-vs .rc-banner span { display: inline-block; max-width: 86%; padding: 2px 14px; overflow-wrap: anywhere; background: var(--panel); border: var(--line, 2px) solid var(--accent); box-shadow: var(--shadow, 4px 4px 0 #050a14); color: var(--accent-2); }
+  .mode-vs .rc-banner.late { animation: rc-late 1.9s steps(1) both; }
+  @keyframes rc-late { 0% { opacity: 0; } 100% { opacity: 1; } }
+  @container (max-width: 560px) { .mode-vs .rc-tick small { display: none; } }
   .mode-vs .rc-hud { display: flex; flex-wrap: wrap; gap: 6px; padding: 6px; background: var(--panel); border-bottom: var(--line, 2px) solid var(--accent); font-family: var(--pixel, var(--mono)); font-size: 17px; letter-spacing: 1px; text-transform: uppercase; }
   .mode-vs .rc-hud span { background: var(--panel); color: var(--text); border: var(--line, 2px) solid var(--panel-2); padding: 0 8px; box-shadow: 2px 2px 0 #050a14; }
   .mode-vs .rc-hud b { color: var(--accent-2); font-weight: 400; }
@@ -352,12 +367,13 @@
   .mode-vs .rc-oalt { margin-top: 8px; height: 10px; padding: 1px; background: var(--bg); border: var(--line, 2px) solid var(--accent); }
   .mode-vs .rc-oalt span { display: block; height: 100%; background: repeating-linear-gradient(90deg, var(--accent) 0 6px, transparent 6px 8px); transition: width .4s steps(6); }
   .mode-vs .rc-oaltn { font-family: var(--pixel, var(--mono)); font-size: 15px; letter-spacing: 1px; color: var(--muted); margin-top: 2px; text-transform: uppercase; }
-  .mode-vs .rc-oflash { position: absolute; right: 6px; top: 34px; font-family: var(--pixel, var(--mono)); font-size: 22px; letter-spacing: 1px; text-transform: uppercase; padding: 0 8px; border: var(--line, 2px) solid currentColor; background: var(--panel); box-shadow: 2px 2px 0 #050a14; animation: rc-flash 1.8s steps(6) both; }
+  .mode-vs .rc-oflash { position: absolute; right: 6px; top: 34px; font-family: var(--pixel, var(--mono)); font-size: 20px; letter-spacing: 1px; white-space: nowrap; text-transform: uppercase; padding: 0 8px; border: var(--line, 2px) solid currentColor; background: var(--panel); box-shadow: 2px 2px 0 #050a14; animation: rc-flash 1.8s steps(6) both; }
   .mode-vs .rc-oflash.ok { color: var(--good); } .mode-vs .rc-oflash.bad { color: var(--bad); }
   @keyframes rc-flash { 0% { transform: scale(.6); opacity: 0; } 15% { transform: scale(1.1); opacity: 1; } 30% { transform: none; } 85% { opacity: 1; } 100% { opacity: 0; } }
   .mode-vs .rc-solo { font-size: 15px; color: var(--muted); line-height: 1.45; }
   .mode-vs .vs-players .rc-pname { min-width: 3.5em; }
   .mode-vs .rc-psub { display: block; font-family: var(--pixel, var(--mono)); font-size: 14px; letter-spacing: 1px; text-transform: uppercase; color: var(--muted); overflow: hidden; text-overflow: ellipsis; }
+  .mode-vs .rc-ptags { display: contents; }
   .mode-vs .rc-podium { display: flex; justify-content: center; align-items: flex-end; gap: 10px; margin: 8px 0 14px; }
   .mode-vs .rc-pod { flex: 0 1 150px; min-width: 0; text-align: center; }
   .mode-vs .rc-pod .vs-plane { width: 48px; height: 30px; }
@@ -370,12 +386,18 @@
   .mode-vs .rc-hist li.miss { border-left-color: var(--bad); } .mode-vs .rc-hist li.s3 { border-left-color: var(--accent-3); } .mode-vs .rc-hist li.s2 { border-left-color: var(--accent-2); }
   .mode-vs .rc-hist .hq { font-weight: 600; margin-bottom: 2px; } .mode-vs .rc-hist .ha { color: var(--accent); }
   .mode-vs .rc-hist .ht { font-family: var(--pixel, var(--mono)); font-size: 16px; letter-spacing: 1px; text-transform: uppercase; color: var(--muted); }
+  .mode-vs .rc-all { margin-top: 16px; }
+  .mode-vs .rc-all summary { font-family: var(--pixel, var(--mono)); font-size: 19px; letter-spacing: 1px; color: var(--muted); cursor: pointer; }
+  .mode-vs .rc-all summary:focus-visible { outline: var(--line, 2px) solid var(--accent-2); outline-offset: 3px; }
   .mode-vs .rc-stats { display: grid; grid-template-columns: repeat(auto-fit, minmax(110px, 1fr)); gap: 10px; margin: 12px 0; }
   .mode-vs .rc-stat { background: var(--panel-2); border: var(--line, 2px) solid var(--panel-2); box-shadow: var(--shadow, 4px 4px 0 #050a14); padding: 8px; text-align: center; }
   .mode-vs .rc-stat b { display: block; font-family: var(--pixel, var(--mono)); font-weight: 400; font-size: 34px; line-height: 1; color: var(--accent-2); }
   .mode-vs .rc-stat span { font-family: var(--pixel, var(--mono)); font-size: 15px; text-transform: uppercase; letter-spacing: 1px; color: var(--muted); }
+  @media (min-width: 821px) and (max-height: 860px) {   /* short windows: rivals beside the picture, so the answer field fits below it */
+    .mode-vs .rc-race { grid-template-rows: auto 1fr auto; grid-template-areas: "scene opp" "me opp" "foot foot"; }
+  }
   @media (max-width: 820px) {
-    .mode-vs .rc-race { grid-template-columns: minmax(0, 1fr); grid-template-areas: "scene" "opp" "me" "foot"; }
+    .mode-vs .rc-race { grid-template-columns: minmax(0, 1fr); grid-template-areas: "scene" "me" "opp" "foot"; }
     .mode-vs .rc-olist { grid-auto-flow: column; grid-auto-columns: minmax(170px, 1fr); overflow-x: auto; padding-bottom: 6px; }
     .mode-vs .rc-hud { font-size: 14px; } .mode-vs .rc-hud span { padding: 0 4px; }
   }
@@ -390,8 +412,8 @@
     .mode-vs .rc-result { font-size: 30px; }
   }
   @media (prefers-reduced-motion: reduce) {
-    .mode-vs .rc-tile, .mode-vs .rc-shake, .mode-vs .rc-opp.bad, .mode-vs .rc-toast, .mode-vs .rc-oflash, .mode-vs .rc-typing i, .mode-vs .rc-caret { animation: none !important; }
-    .mode-vs .rc-gauge span, .mode-vs .rc-oalt span { transition: none; }
+    .mode-vs .rc-tile, .mode-vs .rc-shake, .mode-vs .rc-opp.bad, .mode-vs .rc-toast, .mode-vs .rc-oflash, .mode-vs .rc-typing i, .mode-vs .rc-caret, .mode-vs .rc-view.rc-shake canvas, .mode-vs .rc-banner.late { animation: none !important; }
+    .mode-vs .rc-gauge span, .mode-vs .rc-oalt span, .mode-vs .rc-mark { transition: none; }
   }
   @keyframes vs-pixel-pop { from { transform: scale(.8); } to { transform: none; } }
   @keyframes vs-pixel-flip { 0% { transform: scaleY(0); } 100% { transform: scaleY(1); } }
@@ -409,6 +431,9 @@
     .mode-vs .vs-rank { min-width: 14px; }
     .mode-vs .vs-score { min-width: 0; font-size: 22px; }
     .mode-vs .vs-tag { font-size: 13px; padding: 0 3px; }
+    .mode-vs .rc-final li { flex-wrap: wrap; }
+    .mode-vs .rc-ptags { display: flex; gap: 6px; order: 1; flex: 0 0 100%; padding-left: 56px; box-sizing: border-box; }
+    .mode-vs .rc-ptags:empty { display: none; }
     .mode-vs .vs-ladder span { font-size: 15px; padding: 3px 2px; letter-spacing: 0; }
     .mode-vs .vs-key { height: 42px; font-size: 19px; }
   }`;
@@ -606,6 +631,7 @@
       // Host's choices for the next game. count is a number or "all".
       const settings = { game: GAMES.includes(defaultGame) ? defaultGame : "quiz", exam: exam || 0, chapters: api.chapters.slice(), latest: api.chapters[0], several: api.chapters.length > 1, count: 10, secsBy: { quiz: exam ? EXAM_SECS : SECS_DEFAULT.quiz, dive: SECS_DEFAULT.dive }, peak: PEAK_DEFAULT };
       let lanUrl = "";
+      let peaksHere = PEAKS;       // an older server.py doesn't know the Space race
       let inFlight = null;         // AbortController of the poll in flight
       let entering = false;        // create/join request in flight
       let starting = false;        // start request in flight
@@ -623,7 +649,12 @@
       let raceSeen = false;        // this game showed the race screen (so a new game resets it)
       let raceTimers = [];
       let oppSeen = {};            // opponent key -> { n, until, ok, delta, streak } for the ✓/✗ flash
-      let scene = null;            // canvas race scene
+      let scene = null;            // the picture (scenery.js), or null
+      let mine = null;             // what my plane shows: { pos, alt, qid } plus this race's { peak, earth (its 3 ranges), firsts (world -> its first mountain) }
+      let rivals = {};             // rival key -> { alt, above, fall (tumbling until) }, in the order they showed up
+      let answers = 0;             // answer replies so far: a poll sent before the newest one is out of date about me
+      let finale = null;           // someone won: { until } keeps the race on screen for the last approach
+      let histOpen = false;        // results: the list of all answers is unfolded
       let lastIntensity = null;    // last MUSIC.setIntensity value sent
       let stingerFor = -1;         // gameNo whose win/lose stinger already played
       let expectRace = false;      // host just started a race: an old server would have started a quiz instead
@@ -741,7 +772,7 @@
         if (ex || chs.length) settings.exam = ex;
         if (chs.length) { settings.chapters = chs; settings.latest = chs[0]; settings.several = chs.length > 1; }
         if (typeof n.secs === "number" && SECS[settings.game] && SECS[settings.game].includes(n.secs)) settings.secsBy[settings.game] = n.secs;
-        if (typeof n.peak === "number" && PEAKS.includes(n.peak)) settings.peak = n.peak;
+        if (peaksHere.includes(n.peak)) settings.peak = n.peak;
         if (typeof n.count === "number" && n.count > 0) settings.count = n.count >= poolSize() ? "all" : n.count;
         return true;
       }
@@ -754,7 +785,7 @@
         if (typeof n.chapter === "number") parts.push(`Chapter ${esc(n.chapter)}${n.chapterTitle ? ": " + esc(n.chapterTitle) : ""}`);
         else if (chapterLabel(n)) parts.push(chapterLabel(n));
         if (n.game === "race") {
-          parts.push(`Peak ${esc(typeof n.peak === "number" ? n.peak : PEAK_DEFAULT)} ft`);
+          parts.push("Peak " + esc(peakName(typeof n.peak === "number" ? n.peak : PEAK_DEFAULT)));
         } else {
           if (typeof n.count === "number") parts.push(`${esc(n.count)} question${n.count === 1 ? "" : "s"}`);
           if (typeof n.secs === "number") parts.push(`${esc(n.secs)}s each`);
@@ -769,9 +800,14 @@
         .then(r => {
           if (!alive) return;
           const j = r.ok ? r.json : null;
-          if (j && j.ok === true) { lanUrl = typeof j.lanUrl === "string" ? j.lanUrl : location.origin + "/"; showEntry(); } else showNoServer();
+          if (j && j.ok === true) { readInfo(j); showEntry(); } else showNoServer();
         })
         .catch(() => { if (alive) showNoServer(); });
+      function readInfo(j) {
+        lanUrl = typeof j.lanUrl === "string" ? j.lanUrl : location.origin + "/";
+        peaksHere = PEAKS.filter(p => p !== SPACE_PEAK || (Array.isArray(j.peaks) && j.peaks.includes(p)));
+        if (!peaksHere.includes(settings.peak)) settings.peak = PEAK_DEFAULT;
+      }
 
       // No server.py behind this page: play online instead.
       function showNoServer() {
@@ -800,9 +836,9 @@
         if (!alive) return;
         setMusic(0);
         const blurb = exam
-          ? `Summit Race on ${window.EXAMS[exam].title}: type the answer (+300 ft), crack the key word (+200 ft), or pick from the exam's choices (+100 ft). A miss drops your plane back to the start. First to the peak wins. You see everyone's progress live, but never what they type.`
+          ? `Summit Race on ${window.EXAMS[exam].title}: type the answer (+300 ft), crack the key word (+200 ft), or pick from the exam's choices (+100 ft). A miss drops your plane back to the start (in the 10,000 ft space race, only to the start of the world you are in). First to the peak wins. You see everyone's progress live, but never what they type.`
           : defaultGame === "race"
-          ? "Summit Race: Gene Dive against classmates, plus a biplane race up a mountain. Each question is the same Gene Dive you know: recall it from memory (+300 ft), crack the key word in the letter lab (+200 ft), or pick from four (+100 ft). A miss drops your plane back to the start. First to the peak wins. You see everyone's progress live, but never what they type."
+          ? "Summit Race: Gene Dive against classmates, plus a biplane race: every right answer flies past one more mountain. Each question is the same Gene Dive you know: recall it from memory (+300 ft), crack the key word in the letter lab (+200 ft), or pick from four (+100 ft). A miss drops your plane back to the start (in the 10,000 ft space race, only to the start of the world you are in). First to the peak wins. You see everyone's progress live, but never what they type."
           : "Everyone answers the same concept-check question at the same time. A right answer is worth 100 points plus up to 100 more for speed, and a streak adds a small bonus.";
         if (online) { showOnlineEntry(blurb, err); return; }
         root.innerHTML = `
@@ -928,6 +964,7 @@
         root.querySelectorAll('[data-act="create"],[data-act="join"]').forEach(b => { b.disabled = true; });
         try {
           const j = await post(path, body);
+          try { const r = await net.request("GET", "/api/info", null, { timeoutMs: 2500 }); if (r.ok && r.json) readInfo(r.json); } catch (e) { /* server.py may have been restarted since; not vital */ }
           if (!alive) { sendLeave({ code: j.code, pid: j.pid }); return; }   // user left the mode meanwhile
           beginSession(j.code, j.pid);
           startPolling();
@@ -955,6 +992,7 @@
         const sess = session;
         const c = new AbortController();
         inFlight = c;
+        const seen = answers;
         try {
           const r = await net.request("GET", "/api/state", sess, { signal: c.signal, timeoutMs: POLL_TIMEOUT_MS });
           if (!alive || session !== sess) return;  // left, or switched rooms, while this was in flight
@@ -965,7 +1003,7 @@
             offline = false; lastKey = "";
             const f = root.querySelector(".rc-foot"); if (f) f._k = "";
           }
-          onState(j);
+          onState(j, seen !== answers);
         } catch (e) {
           if (alive && session === sess) {
             offline = true;
@@ -978,9 +1016,10 @@
 
       function isDive(s) { return !!s && s.game === "dive"; }
 
-      function onState(j) {
+      // stale: asked for before my newest answer was in, so it may still show me one question back.
+      function onState(j, stale) {
         // A new game started (Play again, or a restart straight from the results): forget the old one.
-        if (j.status === "lobby" || (prevStatus === "done" && j.status !== "done")) {
+        if (j.status === "lobby" || (prevStatus === "done" && j.status !== "done") || (!stale && restarted(j))) {
           if (recorded.size || firstQ !== null || dive || raceSeen) gameNo++;
           recorded = new Set(); firstQ = null; dive = null;
           for (const k in diveCache) delete diveCache[k];
@@ -1026,6 +1065,7 @@
         }
         if (j.status === "question" && isDive(j) && j.question) ensureDive(j);
         maybeRecord(j);
+        if (!stale && mine && !(race && race.pending)) syncMine(j);
         render();
       }
 
@@ -1102,7 +1142,9 @@
         const s = state;
         if (!s || !alive) return;
         if (s.status === "racing") { renderRace(s); return; }
-        if (scene || root.classList.contains("vs-wide")) { stopScene(); root.classList.remove("vs-wide"); lastKey = ""; }
+        if (holdFinale(s)) return;
+        const raceOver = !!scene || root.classList.contains("vs-wide");
+        if (raceOver) { stopScene(); root.classList.remove("vs-wide"); lastKey = ""; }
         setMusic(s.status === "question" || s.status === "reveal" ? 1 : 0);   // in-game music, calm between rounds
         const key = JSON.stringify([s.status, s.qi, s.isHost, s.game || "", s.next || null, myAnswerFor(s),
           s.players.map(p => [p.name, p.score, p.answered, p.away, p.host, p.me, p.stage == null ? null : p.stage, p.alt, p.solved, p.misses, p.winner]),
@@ -1115,6 +1157,7 @@
         else if (s.status === "done" && s.game === "race") renderRaceDone(s);
         else if (s.status === "done") renderDone(s);
         else renderUnknown(s);
+        if (raceOver) window.scrollTo(0, 0);      // the results start with who won; later redraws stay where they are
         drawBar();
       }
 
@@ -1172,8 +1215,11 @@
           <div class="vs-row"><span class="vs-label"></span><span class="vs-seg"><button data-act="set" data-k="several" data-v="toggle" class="${settings.several ? "on" : ""}" aria-pressed="${settings.several}">Pick several</button><button data-act="set" data-k="several" data-v="all">All</button></span></div>
           <div class="vs-row"><span class="vs-label"></span><span class="vs-chtitle">${data.nums ? esc(data.title) : `Chapter ${esc(settings.chapters[0])}: ${esc(data.title)}`}</span></div>`}
           ${isRace ? `
-          <div class="vs-row"><span class="vs-label">Peak</span>${seg("peak", PEAKS, settings.peak, o => o + " ft")}</div>
-          <p class="vs-muted">Gene Dive on ${data.exam ? `all ${esc(pool)} questions of ${esc(data.title)}` : data.nums ? `${esc(pool)} questions mixed from these chapters` : `all ${esc(pool)} questions of this chapter`}, cycling until someone reaches the peak. Recall +300 ft, letter lab +200 ft, pick +100 ft, and one golden question climbs double. A miss drops you back to the start.</p>`
+          <div class="vs-row"><span class="vs-label">Peak</span>${seg("peak", peaksHere, settings.peak, peakName)}</div>
+          ${peaksHere.includes(SPACE_PEAK) ? "" : '<p class="vs-muted">There is also a 10,000 ft space race. To get it, restart server.py on the host computer.</p>'}
+          <p class="vs-muted">Gene Dive on ${data.exam ? `all ${esc(pool)} questions of ${esc(data.title)}` : data.nums ? `${esc(pool)} questions mixed from these chapters` : `all ${esc(pool)} questions of this chapter`}, cycling until someone reaches the peak. Recall +300 ft, letter lab +200 ft, pick +100 ft, and one golden question climbs double. ${settings.peak === SPACE_PEAK
+            ? "You fly from Earth into space, then past the Moon and Mars to Titan. A miss drops you back to the start of the world you are in, never further. This is a long race: plan on about 35 right answers, or more if you use the clues."
+            : "A miss drops you back to the start."}</p>`
           : `
           <div class="vs-row"><span class="vs-label">Questions</span>${seg("count", counts, curCount, o => o === "all" ? `${pool < data.questions.length && data.nums ? "Max" : "All"} (${pool})` : o)}</div>
           <div class="vs-row"><span class="vs-label">Seconds each</span>${seg("secs", SECS[settings.game] || SECS.quiz, secsNow())}</div>`}
@@ -1610,7 +1656,10 @@
       // ---- Summit Race: solo Gene Dive per question + a shared climb to the peak -------------
       // My panel copies modes/custom.js (same steps, wording, letter lab and pick rules); the server
       // keeps the altitude, the per-player question queue (reviews) and the golden question.
-      const RW = 480, RH = 150, RGROUND = 136, RTOP = 26, APEX_X = 372, HALF_W = 200;
+      // The picture is scenery.js. It is each player's own: every right answer of mine flies past exactly one mountain.
+      const RW = 640, RW_PHONE = 448, RH = 220;   // less of the sky on a phone, so planes and names stay readable
+      const LONG_LIST = 20;                                       // more answers than this: the results list is folded
+      const FINALE_MS = { me: 3600, other: 2600, still: 1500 };   // how long the race stays up after the win (still: reduced motion)
 
       function music(fn, arg) { try { const M = window.MUSIC; if (M && typeof M[fn] === "function") M[fn](arg); } catch (e) {} }
       function setMusic(n) { if (n === lastIntensity) return; lastIntensity = n; music("setIntensity", n); }
@@ -1618,12 +1667,20 @@
       function resetRace() {
         raceTimers.forEach(clearTimeout); raceTimers = [];
         race = null; raceSeen = false; oppSeen = {}; prog = null; typingAt = 0; toast = null; endArm = 0; giveArm = 0;
-        if (scene) { scene.planes = {}; scene.order = []; scene.smoke = []; }
+        mine = null; rivals = {}; finale = null; histOpen = false;
       }
-      function fmtFt(n) { return String(Math.round(Number(n) || 0)).replace(/\B(?=(\d{3})+(?!\d))/g, ","); }
       function pct(a, b) { return b > 0 ? Math.max(0, Math.min(100, (Number(a) || 0) / b * 100)) : 0; }
       function peakOf(s) { return s && typeof s.peak === "number" && s.peak > 0 ? s.peak : PEAK_DEFAULT; }
-      function myAlt(s) { return s && s.me && typeof s.me.alt === "number" ? s.me.alt : 0; }
+      // Me in a state: pos = questions answered, alt = height. A finished race may carry no `me`, only the player list.
+      function meIn(s) {
+        if (s && s.me && typeof s.me.pos === "number") return { pos: s.me.pos, alt: Number(s.me.alt) || 0 };
+        const p = s && s.players.find(x => x.me);
+        return p ? { pos: (Number(p.solved) || 0) + (Number(p.misses) || 0), alt: Number(p.alt) || 0 } : { pos: 0, alt: 0 };
+      }
+      // My height: the answer's reply knows it before the next poll does.
+      function myAlt(s) { const m = meIn(s); return mine && mine.pos > m.pos ? mine.alt : m.alt; }
+      function altOf(p, s) { return p.me ? myAlt(s) : Number(p.alt) || 0; }
+      function myStage() { return stageOf(peakOf(state), myAlt(state)); }
       function myStreak(s) { return s && s.me && typeof s.me.streak === "number" ? s.me.streak : 0; }
       // Stable keys for players (the server sends names, not ids); duplicate names get #2, #3…
       function playerKeys(players) {
@@ -1747,11 +1804,11 @@
         refreshMine();
       }
 
-      function giveLabel() { return giveArm && Date.now() - giveArm < 3000 ? "Sure? You fall to 0 ft" : "Give up"; }
+      function giveLabel() { return giveArm && Date.now() - giveArm < 3000 ? `Sure? You fall to ${fmtFt(myStage().at)} ft` : "Give up"; }
       function rGiveUp() {
         if (!raceLive() || race.view === "reveal" || race.view === "wait") return;
         const now = Date.now();
-        if (myAlt(state) > 0 && !(giveArm && now - giveArm < 3000)) {   // a give-up costs the whole climb: confirm
+        if (myAlt(state) > myStage().at && !(giveArm && now - giveArm < 3000)) {   // a give-up costs height: confirm
           giveArm = now;
           root.querySelectorAll('[data-act="rgiveup"]').forEach(b => { b.textContent = giveLabel(); });
           raceLater(() => {
@@ -1865,6 +1922,7 @@
           refreshMine();
           return;
         }
+        answers++;
         if (race !== it || !alive || session !== sess) return;
         it.pending = false;
         j = j || {};
@@ -1873,8 +1931,8 @@
         if (typeof j.review === "boolean") it.review = j.review;
         it.result = {
           outcome: correct ? outcome : "miss", correct, step,
-          delta: Number(j.delta) || 0, alt: typeof j.alt === "number" ? j.alt : correct ? prevAlt : 0,
-          fell: !correct && prevAlt > 0, won: !!j.won, requeued: !!j.requeued,
+          delta: Number(j.delta) || 0, alt: typeof j.alt === "number" ? j.alt : correct ? prevAlt : stageOf(peakOf(s), prevAlt).at,
+          fell: !correct && prevAlt > stageOf(peakOf(s), prevAlt).at, won: !!j.won, requeued: !!j.requeued,
           a: typeof j.a === "string" && j.a ? j.a : it.local && it.local.a ? it.local.a : "",
           wrongPick: step === 3 && !correct ? extra.chosen : "", note: extra.note || ""
         };
@@ -1884,8 +1942,10 @@
         sfx(correct ? (outcome === "recall" ? "great" : "correct") : "wrong");
         if (correct && it.result.delta > 0) raceLater(() => sfx("climb"), 220);
         else if (it.result.fell) raceLater(() => sfx("crash"), 220);
-        setPlaneAlt("@me", it.result.alt);   // move my plane now; the next poll confirms
+        moveMine(it.pos + 1, it.result.alt, correct);   // now; the next poll only confirms it
+        showRivals(state);
         refreshMine();
+        showScene();
         poll();
       }
 
@@ -1978,11 +2038,11 @@
           choice: "Right answer, with a little help.",
           miss: r.step === 0 ? "You gave up on this one. Read the answer below." : "Not this time. Read the answer below."
         }[r.outcome];
-        const climb = r.correct ? ` · +${fmtFt(r.delta)} ft` : r.fell ? " · fell to the start" : "";
+        const climb = r.correct ? ` · +${fmtFt(r.delta)} ft` : r.fell ? (r.alt > 0 ? ` · back to ${fmtFt(r.alt)} ft` : " · fell to the start") : "";
         const hasClue = it.info.clue || it.info.word;
         return topHtml(s) + cardHead("") + `
             <p class="rc-result ${t.cls}">${esc(t.name)}${climb}</p>
-            <p class="rc-muted" style="margin:0">${esc(msg)}${r.note ? " " + esc(r.note) : ""}</p>
+            <p class="rc-muted" style="margin:0">${esc(msg)}${r.fell && r.alt > 0 ? ` You are back at the first mountain ${stageOf(peakOf(s), r.alt).where}.` : ""}${r.note ? " " + esc(r.note) : ""}</p>
             ${r.won ? '<p class="rc-note" style="border-left-color:var(--good);margin-top:12px">You reached the peak!</p>' : ""}
             ${r.wrongPick ? `<p class="rc-yours">You picked: ${esc(r.wrongPick)}</p>` : ""}
             ${r.a ? `<div class="rc-answer"><span class="lbl">Answer</span>${esc(r.a)}</div>` : ""}
@@ -1990,7 +2050,7 @@
             ${hasClue ? `<div class="rc-answer" style="border-left-color:var(--accent-2)"><span class="lbl">Key word clue</span>${clueHtml(it.info, true)}</div>` : ""}
             ${it.lastTyped ? `<p class="rc-yours">You wrote: “${esc(it.lastTyped)}”</p>` : ""}
             ${r.requeued ? '<p class="rc-note" style="border-left-color:var(--accent-3);margin-top:12px">This one will come back in a few questions so you can try again.</p>' : ""}
-            <div class="rc-row"><button type="button" class="rc-btn primary" data-act="rnext">Next question</button></div>
+            <div class="rc-row"><button type="button" class="rc-btn primary" data-act="${r.won ? "rdone" : "rnext"}">${r.won ? "See the results" : "Next question"}</button></div>
           </div>`;
       }
       function renderMine(s, force) {
@@ -2005,20 +2065,28 @@
         const focusIn = el => { if (!el) return; try { el.focus({ preventScroll: true }); } catch (e) { el.focus(); } };
         if (race.view === "recall") {
           const a = document.activeElement;
-          if (!a || a === document.body || !/^(INPUT|TEXTAREA|SELECT)$/.test(a.tagName)) focusIn(box.querySelector("#rcRecall"));
+          if (!a || a === document.body || !/^(INPUT|TEXTAREA|SELECT)$/.test(a.tagName)) {
+            const inp = box.querySelector("#rcRecall");
+            focusIn(inp);
+            showScene();                         // what matters most comes last: the picture, the answer field, the question
+            inp.scrollIntoView({ block: "nearest" });
+            box.querySelector(".rc-q").scrollIntoView({ block: "nearest" });
+          }
         } else if (race.view === "letters") drawLetters();
-        else if (race.view === "reveal") focusIn(box.querySelector('[data-act="rnext"]'));
+        else if (race.view === "reveal") focusIn(box.querySelector('[data-act="rnext"], [data-act="rdone"]'));
       }
       function refreshMine() {
-        if (!state || state.status !== "racing") return;
+        if (!state || (state.status !== "racing" && !finale)) return;
+        if (finale && state.winnerMe !== true) return;         // someone else won while my answer was on its way: keep that card
         renderMine(state, true);
+        if (finale) return;
         updateRaceMusic(state);
       }
       function updateRaceMusic(s) {
         const v = race ? race.view : "recall";
         let n = v === "letters" ? 2 : v === "choice" ? 3 : 1;
         const peak = peakOf(s);
-        if (s.players.some(p => (Number(p.alt) || 0) >= NEAR_PEAK * peak)) n = Math.min(4, n + 1);
+        if (s.players.some(p => altOf(p, s) >= NEAR_PEAK * peak)) n = Math.min(4, n + 1);
         setMusic(n);
         setDanger(Math.max(0, ...s.players.filter(p => !p.me && !p.away).map(p => (Number(p.alt) || 0) / peak)));
       }
@@ -2051,7 +2119,7 @@
         } else screen = `<div class="rc-opicks"><i></i><i></i><i></i><i></i></div>`;
         const streak = typeof p.streak === "number" ? p.streak : o ? o.streak : 0;
         const alt = Number(p.alt) || 0;
-        const flash = flashing ? `<div class="rc-oflash ${o.ok ? "ok" : "bad"}">${o.ok ? `✓ +${fmtFt(o.delta)} ft` : o.delta < 0 ? "✗ fell!" : "✗ missed"}</div>` : "";
+        const flash = flashing ? `<div class="rc-oflash ${o.ok ? "ok" : "bad"}">${o.ok ? `✓ +${fmtFt(o.delta)} ft` : o.delta < 0 ? `✗ fell ${fmtFt(-o.delta)} ft` : "✗ missed"}</div>` : "";
         return {
           cls: `rc-opp${p.away ? " away" : ""}${flashing ? (o.ok ? " ok" : " bad") : ""}`,
           html: `<div class="rc-ohead">${plane(p.name)}<span class="rc-oname">${esc(p.name)}</span>${p.host ? '<span class="vs-tag">host</span>' : ""}${p.away ? '<span class="vs-tag">away</span>' : ""}<span class="rc-orank">#${rank}</span></div>
@@ -2066,7 +2134,7 @@
         if (!list) return;
         const keys = playerKeys(s.players);
         const peak = peakOf(s), now = Date.now();
-        const alts = s.players.map(p => Number(p.alt) || 0);
+        const alts = s.players.map(p => altOf(p, s)), order = Object.keys(rivals);
         const items = [];
         s.players.forEach((p, i) => {
           if (p.me) return;
@@ -2080,7 +2148,7 @@
             if (last && typeof last.agoMs === "number" && last.agoMs < 1500) flash();
           } else if (id !== o.id) { o.id = id; if (last) flash(); }
           const rank = alts.filter(a => a > alts[i]).length + 1;
-          items.push({ k, card: oppCard(p, k, rank, peak, now), order: scene ? scene.order.indexOf(k) : i });
+          items.push({ k, card: oppCard(p, k, rank, peak, now), order: order.indexOf(k) });
         });
         items.sort((a, b) => (a.order < 0 ? 1e9 : a.order) - (b.order < 0 ? 1e9 : b.order));
         if (!items.length) {
@@ -2101,211 +2169,168 @@
         });
       }
 
-      // ---- shared race canvas (pixel style of modes/krillion.js) ----
-      function reducedMotion() { return !!(scene && scene.rmq && scene.rmq.matches); }
-      function startScene(canvas) {
+      // ---- the picture (scenery.js), with the altitude ruler over its right edge ----
+      const rmq = window.matchMedia ? window.matchMedia("(prefers-reduced-motion: reduce)") : null;
+      function reducedMotion() { return !!rmq && rmq.matches; }
+      function startScene(wrap, s) {
         stopScene();
-        let ctx = null;
-        try { ctx = canvas.getContext("2d"); } catch (e) { ctx = null; }
-        if (!ctx) return;
-        const rmq = window.matchMedia ? window.matchMedia("(prefers-reduced-motion: reduce)") : null;
-        const sc = scene = {
-          canvas, ctx, rmq, C: readColors(), planes: {}, order: [], smoke: [], shake: 0, lastT: 0, raf: 0, peak: PEAK_DEFAULT, label: "",
-          clouds: Array.from({ length: 7 }, (_, i) => ({ x: Math.random() * RW, y: 4 + Math.random() * 46, w: 16 + Math.floor(Math.random() * 20), v: 0.004 + (i % 3) * 0.003 }))
-        };
-        const loop = now => {
-          if (scene !== sc || !alive) return;
-          try { sceneStep(now); } catch (e) { /* drawing must never break the game */ }
-          sc.raf = requestAnimationFrame(loop);
-        };
-        sc.raf = requestAnimationFrame(loop);
-        raceLater(() => { if (scene === sc) sc.C = readColors(); }, 300);   // style.css may load late
+        const peak = peakOf(s), me = meIn(s), q = s.me && s.me.question;
+        // Everyone starts with the same question and the same order of choices, so a room shares one seed, also for late joiners.
+        // Someone coming back in the middle of a race can't know it and gets a seed of their own.
+        const seed = [s.code, peak].concat(me.pos === 0 && q ? [q.qid, q.q].concat(q.choices) : []).join("|");
+        mine = { pos: -1, alt: 0, qid: null, peak, earth: ["alps", "desert", "autumn"], firsts: {} };
+        const canvas = wrap.querySelector("canvas"), w = canvas.clientWidth < 480 ? RW_PHONE : RW;
+        canvas.style.width = `min(100%, calc((100% - 43px) / ${1 - 34 / w}))`;   // the ruler covers the picture's last 34 px; on a phone it is wider than that
+        try {
+          mine.earth = Array.from(new Set(window.SCENERY.journey(30, seed))).slice(0, 3);
+          scene = window.SCENERY.create(canvas, { w, h: RH, seed, ruler: true, tag: "YOU", reduced: reducedMotion, world: worldAt(peak, me.alt, mine.earth) });
+        } catch (e) { scene = null; canvas.hidden = true; }      // the race works without its picture
+        const ticks = peak === SPACE_PEAK ? STAGES.map(st => [st[0], st[1], "stage"]) : [0, 1, 2, 3].map(i => [peak * i / 4, "", ""]);
+        wrap.querySelector(".rc-ruler").innerHTML = `<div class="rc-track">${ticks.concat([[peak, "", "top"]]).map(t =>
+          `<i class="rc-tick ${t[2]}" style="bottom:${pct(t[0], peak)}%"><b>${t[1] ? esc(t[1]) + (t[0] ? `<small>${t[0]}</small>` : "") : t[0]}</b></i>`).join("")}</div>`;
+        placeMine(me);
+      }
+      function showScene() {                     // scroll up if the top of the picture is hidden above or behind the top bar
+        const v = root.querySelector(".rc-view"), bar = document.querySelector(".topbar");
+        if (!v) return;
+        const d = v.getBoundingClientRect().top - (bar ? bar.getBoundingClientRect().bottom : 0) - 8;
+        if (d < 0) window.scrollBy(0, d);
       }
       function stopScene() {
         setDanger(0);
-        if (!scene) return;
-        try { cancelAnimationFrame(scene.raf); } catch (e) {}
+        if (scene) scene.stop();
         scene = null;
       }
-      function laneOf(pl) { return pl.me ? 0 : scene.order.indexOf(pl.k) + 1; }
-      function planePos(pl) {
-        const n = scene.order.length + 1, lane = laneOf(pl);
-        const sp = n > 1 ? Math.min(34, 150 / (n - 1)) : 0;
-        const f = Math.max(0, Math.min(1, pl.disp / scene.peak));
-        return { x: APEX_X - HALF_W * (1 - f) - 24 - lane * sp, y: RGROUND - f * (RGROUND - RTOP) - 8, f, lane };
-      }
-      function puff(pl) {
-        const p = planePos(pl);
-        scene.smoke.push({ x: p.x - 14 + Math.random() * 6, y: p.y - 4 + Math.random() * 6, s: 2 + Math.floor(Math.random() * 3), life: 1 });
-      }
-      function setPlaneAlt(k, alt) {
-        const pl = scene && scene.planes[k];
-        if (!pl || alt === pl.target) return;
-        if (alt === 0 && pl.target > 0 && !pl.fall) {        // a complete miss: tumble back to the base
-          pl.fall = { t0: performance.now(), from: pl.disp };
-          if (!reducedMotion()) { for (let i = 0; i < 5; i++) puff(pl); if (pl.me) scene.shake = 1; }
-        }
-        pl.target = alt;
-      }
-      function updateScene(s) {
+      function setGoal() { if (scene) scene.setGoal({ frac: mine.alt / mine.peak, label: "PEAK " + fmtFt(mine.peak) + " FT" }); }
+      // About how many mountains lie below this height. Only for a player who comes back in the middle of a race.
+      function guessIndex(alt) { return Math.ceil(alt / 250); }
+      // Put my plane where it belongs, without any flying: late joiners, reconnects, a new round.
+      function placeMine(me) {
+        mine.pos = me.pos; mine.alt = me.alt; mine.qid = null;
         if (!scene) return;
-        scene.peak = peakOf(s);
-        const keys = playerKeys(s.players);
-        const live = {};
-        const mine = myAlt(s);
+        const at = stageOf(mine.peak, me.alt).at, world = worldAt(mine.peak, me.alt, mine.earth);
+        mine.firsts = { [worldAt(mine.peak, at, mine.earth)]: guessIndex(at) };
+        setGoal();
+        if (me.alt > at) { scene.reset({ world, index: guessIndex(me.alt) - 1 }); scene.fly({}); scene.finish(); }   // in the air, one mountain behind it
+        else scene.reset({ world, index: guessIndex(at) });
+      }
+      // One answer of mine: a right one flies past exactly one mountain, a miss falls back to the start of the stage.
+      function moveMine(pos, alt, correct) {
+        if (!mine) return;
+        const fell = alt < mine.alt, climb = alt - mine.alt;
+        mine.pos = pos; mine.alt = alt; mine.qid = null;
+        if (!scene) return;
+        const world = worldAt(mine.peak, alt, mine.earth);
+        scene.finish();
+        if (correct) {
+          const next = alt >= mine.peak ? scene.world : world;   // the last flight goes straight to the flag
+          if (next !== scene.world) mine.firsts[next] = scene.index + 1;
+          scene.fly({ next, margin: climb * 8 });
+        } else if (fell) {
+          if (mine.firsts[world] == null) mine.firsts[world] = guessIndex(alt);
+          scene.fallBack({ index: Math.min(mine.firsts[world], scene.index), world });
+        } else {                                                 // nothing to lose here: only a bump
+          const v = root.querySelector(".rc-view");
+          if (v) { v.classList.remove("rc-shake"); void v.offsetWidth; v.classList.add("rc-shake"); }
+        }
+        setGoal();
+      }
+      // A poll that is up to date about me. My answers already moved the plane, so this only finds something when a reply got lost.
+      function syncMine(s) {
+        if ((s.status !== "racing" && s.status !== "done") || s.game !== "race") return;
+        const me = meIn(s);
+        if (me.pos === mine.pos + 1) moveMine(me.pos, me.alt, me.alt > mine.alt);
+        else if (me.pos !== mine.pos || me.alt !== mine.alt) placeMine(me);
+        if (s.me && s.me.question) mine.qid = s.me.question.qid;
+      }
+      // The next round began so fast that this page never saw the end of the last one.
+      function restarted(j) {
+        if (!mine || (race && race.pending) || j.status !== "racing" || !j.me || !j.me.question) return false;
+        return j.me.pos < mine.pos || peakOf(j) !== mine.peak || (j.me.pos === mine.pos && mine.qid !== null && j.me.question.qid !== mine.qid);
+      }
+      // Rivals stand relative to me: 300 ft in a 1,500 ft race is about half way to the edge, and small gaps still show in the Space race.
+      function relOf(d, peak) { return Math.sign(d) * Math.min(1, 1.3 * Math.pow(Math.abs(d) / peak, 0.6)); }
+      function showRivals(s) {
+        if (!mine) return;
+        const keys = playerKeys(s.players), me = myAlt(s), peak = mine.peak, now = Date.now(), live = {};
         let passed = false;
         s.players.forEach((p, i) => {
-          const k = keys[i];
-          live[k] = true;
-          const alt = Math.max(0, p.me ? mine : Number(p.alt) || 0);
-          let pl = scene.planes[k];
-          if (!pl) {
-            pl = scene.planes[k] = { k, name: p.name, me: !!p.me, disp: alt, target: alt, fall: null, above: null };
-            if (!p.me && !scene.order.includes(k)) scene.order.push(k);
-          }
-          pl.name = p.name; pl.away = !!p.away;
-          setPlaneAlt(k, alt);
-          if (!p.me) {
-            const above = alt > mine;
-            if (pl.above !== null && above !== pl.above && (alt > 0 || mine > 0)) passed = true;
-            pl.above = above;
-          }
+          if (p.me) return;
+          const k = keys[i], alt = Math.max(0, Number(p.alt) || 0), above = alt > me;
+          const r = live[k] = rivals[k] || { alt, above, fall: 0 };
+          if (alt < r.alt) r.fall = now + 1000;
+          if (above !== r.above && (alt > 0 || me > 0)) passed = true;
+          Object.assign(r, { alt, above, name: p.name, away: !!p.away, won: s.status === "done" && !!p.winner });
         });
-        Object.keys(scene.planes).forEach(k => { if (!live[k]) delete scene.planes[k]; });
-        scene.order = scene.order.filter(k => live[k]);
-        const now = Date.now();
+        const order = Object.keys(rivals).filter(k => live[k]);
+        Object.keys(live).forEach(k => { if (!order.includes(k)) order.push(k); });
+        rivals = {};
+        order.forEach(k => { rivals[k] = live[k]; });
         if (passed && now - lastPass > 800) { lastPass = now; sfx("whoosh"); }
-        const label = "Race to the peak, " + fmtFt(scene.peak) + " ft. " + s.players.map(p => `${p.me ? "You" : p.name}: ${fmtFt(p.me ? mine : p.alt)} ft`).join(". ");
-        if (label !== scene.label) { scene.label = label; scene.canvas.setAttribute("aria-label", label); }
+
+        // whoever won is shown at the flag, which stands nearer the higher I am
+        const list = order.map(k => { const r = rivals[k]; return { key: k, name: r.name, color: planeHex(r.name), rel: r.won ? 0.8 - 0.25 * me / peak : relOf(r.alt - me, peak), away: r.away, fall: r.fall > now }; });
+        const key = JSON.stringify([list, me]);
+        if (key === mine.shown) return;
+        mine.shown = key;
+        // A crowd would not fit behind me: the picture shows the nearest ones (and the winner), the ruler everyone.
+        if (scene) scene.setRivals(list.slice().sort((a, b) => rivals[b.key].won - rivals[a.key].won || Math.abs(a.rel) - Math.abs(b.rel)).slice(0, scene.w < RW ? 6 : 7));
+        const track = root.querySelector(".rc-track");
+        if (track) {
+          const have = {};
+          track.querySelectorAll(".rc-mark").forEach(m => { have[m.dataset.k] = m; });
+          const mark = (k, alt, cls, color) => {
+            let m = have[k];
+            delete have[k];
+            if (!m) { m = document.createElement("i"); m.dataset.k = k; track.appendChild(m); }
+            m.className = "rc-mark " + cls;
+            m.style.bottom = pct(alt, peak) + "%";
+            if (color) m.style.background = color;
+          };
+          list.forEach(r => mark(r.key, rivals[r.key].alt, r.away ? "away" : "", r.color));
+          mark("@me", me, "me", "");
+          Object.keys(have).forEach(k => have[k].remove());
+        }
+        const canvas = root.querySelector(".rc-view canvas");
+        if (canvas) canvas.setAttribute("aria-label", `Race to the peak, ${fmtFt(peak)} ft. ` + s.players.map(p => `${p.me ? "You" : p.name}: ${fmtFt(altOf(p, s))} ft`).join(". "));
       }
-      function sceneStep(now) {
-        const sc = scene, ctx = sc.ctx, C = sc.C, R = reducedMotion();
-        const dt = sc.lastT ? Math.min(50, now - sc.lastT) : 16;
-        sc.lastT = now;
-        const rect = (x, y, w, h, c) => { ctx.fillStyle = c; ctx.fillRect(Math.round(x), Math.round(y), w, h); };
-        const text = (t, x, y, c, size, align) => {
-          ctx.font = (size || 10) + "px VT323, ui-monospace, monospace";
-          ctx.textAlign = align || "left"; ctx.textBaseline = "middle";
-          ctx.fillStyle = C.bg; ctx.fillText(t, Math.round(x) + 1, Math.round(y) + 1);
-          ctx.fillStyle = c; ctx.fillText(t, Math.round(x), Math.round(y));
-        };
-        // animate planes: ease up on a climb, tumble down on a fall
-        Object.keys(sc.planes).forEach(k => {
-          const pl = sc.planes[k];
-          if (pl.fall) {
-            const dur = R ? 0 : 1100, p = dur ? Math.min(1, (now - pl.fall.t0) / dur) : 1;
-            pl.disp = pl.fall.from * (1 - p * p);
-            if (!R && Math.random() < 0.3) puff(pl);
-            if (p >= 1) { pl.fall = null; pl.disp = pl.target; }
-          } else if (R) pl.disp = pl.target;
-          else {
-            pl.disp += (pl.target - pl.disp) * Math.min(1, dt * 0.004);
-            if (Math.abs(pl.target - pl.disp) < 0.5) pl.disp = pl.target;
-          }
-        });
-        sc.smoke.forEach(p => { p.y -= dt * 0.02; p.x -= dt * 0.012; p.life -= dt / 900; });
-        sc.smoke = sc.smoke.filter(p => p.life > 0).slice(-80);
-        ctx.save();
-        if (sc.shake > 0 && !R) ctx.translate(Math.round((Math.random() - 0.5) * 4 * sc.shake), Math.round((Math.random() - 0.5) * 3 * sc.shake));
-        sc.shake = Math.max(0, sc.shake - dt / 500);
-        // sky bands + sun + clouds + far hills
-        const bands = [C.skyTop, mix(C.skyTop, C.skyMid, 0.4), mix(C.skyTop, C.skyMid, 0.75), C.skyMid, mix(C.skyMid, C.skyBot, 0.5), C.skyBot];
-        const bh = Math.ceil(RGROUND / bands.length);
-        bands.forEach((c, i) => rect(-4, i * bh, RW + 8, bh + 1, c));
-        const sunX = 236, sunY = 34;
-        for (let dy = -8; dy <= 8; dy++) { const half = Math.floor(Math.sqrt(64 - dy * dy)); rect(sunX - half, sunY + dy, half * 2, 1, dy > 3 ? mix(C.sun, "#ff9b3d", 0.35) : C.sun); }
-        sc.clouds.forEach(c => {
-          if (!R) { c.x += c.v * dt; if (c.x > RW + 10) c.x = -c.w - 10; }
-          const x = Math.round(c.x), y = Math.round(c.y), w = c.w;
-          rect(x, y + 6, w, 6, C.cloud); rect(x + 4, y + 2, Math.floor(w * 0.45), 5, C.cloud);
-          rect(x + Math.floor(w * 0.4), y, Math.floor(w * 0.45), 7, C.cloud); rect(x + 2, y + 4, w - 4, 3, C.cloud);
-          rect(x, y + 11, w, 1, C.cloudShade); rect(x + w - 6, y + 8, 6, 3, C.cloudShade);
-        });
-        const far = mix(C.mountain, C.skyBot, 0.55), off = R ? 0 : now * 0.004;
-        for (let sx = 0; sx < RW; sx += 2) {
-          const wx = sx + off;
-          const h = Math.floor((16 + 8 * Math.sin(wx / 23) + 5 * Math.sin(wx / 9.7)) / 2) * 2;
-          rect(sx, RGROUND - h, 2, h, far);
-        }
-        // the mountain (left face lit, right face shaded, snow cap with a jagged edge)
-        const MH = RGROUND - RTOP;
-        for (let sx = Math.max(0, APEX_X - HALF_W); sx < Math.min(RW, APEX_X + HALF_W); sx++) {
-          let h = MH * (1 - Math.abs(sx + 0.5 - APEX_X) / HALF_W);
-          h = Math.floor(h / 2) * 2;
-          if (h <= 0) continue;
-          const top = RGROUND - h, right = sx >= APEX_X;
-          rect(sx, top, 1, h, right ? C.mountainDark : C.mountain);
-          const sd = h - MH * 0.72 + ((sx >> 1) % 3) * 2;
-          if (sd > 0) rect(sx, top, 1, Math.min(h, sd), right ? C.cloudShade : C.snow);
-        }
-        // ground
-        rect(-4, RGROUND, RW + 8, RH - RGROUND + 4, C.grass);
-        const gdk = mix(C.grass, "#000000", 0.25);
-        for (let sx = 0; sx < RW; sx += 12) { rect(sx, RGROUND + 3, 2, 2, gdk); rect(sx + 6, RGROUND + 8, 3, 2, gdk); }
-        rect(-4, RGROUND, RW + 8, 1, mix(C.grass, "#ffffff", 0.3));
-        // peak flag + label
-        const wave = R ? 0 : Math.floor(now / 260) % 2;
-        rect(APEX_X, RTOP - 14, 1, 14, C.bg);
-        rect(APEX_X + 1, RTOP - 14, 7, 4, C.pink);
-        rect(APEX_X + 8, RTOP - 13 + wave, 1, 2, C.pink);
-        rect(APEX_X + 1, RTOP - 11, 7, 1, mix(C.pink, "#000000", 0.3));
-        text("PEAK " + fmtFt(sc.peak) + " FT", APEX_X + 12, RTOP - 11, C.text, 10);
-        // altitude ruler (right edge)
-        const rx = RW - 24;
-        ctx.globalAlpha = 0.8; rect(rx - 8, RTOP - 6, 32, MH + 12, C.bg); ctx.globalAlpha = 1;
-        rect(rx, RTOP, 1, MH, C.muted);
-        for (let i = 0; i <= 4; i++) {
-          const y = RGROUND - MH * i / 4;
-          rect(rx, y, 4, 1, i === 4 ? C.bad : C.muted);
-          text(fmtFt(sc.peak * i / 4).replace(",", ""), rx + 6, y, i === 4 ? C.bad : C.muted, 8);
-        }
-        // smoke
-        sc.smoke.forEach(p => rect(p.x, p.y, p.s, p.s, p.life > 0.5 ? C.cloudShade : C.muted));
-        // planes: opponents shaded + translucent, mine bright and on top
-        const list = Object.keys(sc.planes).map(k => sc.planes[k]);
-        list.sort((a, b) => (a.me ? 1 : 0) - (b.me ? 1 : 0));
-        list.forEach(pl => {
-          const pos = planePos(pl);
-          const col = pl.me ? C.sun : canvasPlaneColor(C, pl.name);
-          const my = rx - 4, ty = RGROUND - MH * pos.f;   // ruler marker
-          if (pl.me) { rect(my - 4, ty - 2, 4, 5, C.sun); rect(my - 1, ty - 1, 1, 3, C.sun); }
-          else { ctx.globalAlpha = 0.7; rect(my - 3, ty - 1, 3, 3, col); ctx.globalAlpha = 1; }
-          const blink = pl.fall && !R && Math.floor(now / 90) % 2 === 0;
-          if (blink) return;
-          const bob = pos.f > 0 && !pl.fall && !R ? Math.round(Math.sin(now / 380 + pos.lane) * 1.2) : 0;
-          const wob = pl.fall && !R ? Math.round(Math.sin(now / 40) * 1.5) : 0;
-          const x = pos.x + wob, y = pos.y + bob;
-          ctx.globalAlpha = pl.me ? 1 : pl.away ? 0.3 : 0.55;
-          const pal = pl.me
-            ? { wing: C.sun, wingS: mix(C.sun, "#000000", 0.28), body: C.pink, bodyS: mix(C.pink, "#000000", 0.3) }
-            : { wing: mix(col, C.mountainDark, 0.45), wingS: mix(col, C.mountainDark, 0.65), body: mix(col, "#000000", 0.35), bodyS: mix(col, "#000000", 0.55) };
-          drawPlaneAt(rect, x, y, now + pos.lane * 35, pal, C);
-          ctx.globalAlpha = pl.me ? 1 : pl.away ? 0.4 : 0.8;
-          const tag = pl.me ? "YOU" : String(pl.name || "").slice(0, 9);
-          text(tag, x, y - 15, pl.me ? C.sun : C.text, pl.me ? 10 : 8, "center");
-          ctx.globalAlpha = 1;
-        });
-        ctx.restore();
+
+      // ---- the win: the race stays up for a moment, so everyone sees the last approach ----
+      function winTitle(s) { return s.winnerMe === true ? "You reached the peak!" : typeof s.winner === "string" && s.winner ? `${s.winner} reached the peak` : "Race over"; }
+      function playStinger(iWon) {
+        if (stingerFor === gameNo || !raceSeen) return;      // only for a race this client was in
+        stingerFor = gameNo;
+        sfx("fanfare");
+        if (iWon) raceLater(() => sfx("great"), 450);
+        music("stinger", iWon ? "win" : "lose");
       }
-      // Biplane from modes/krillion.js, recoloured per pilot.
-      function drawPlaneAt(rect, x, y, t, P, C) {
-        x = Math.round(x); y = Math.round(y);
-        const dark = C.bg, f = Math.floor(t / 70) % 2;
-        rect(x - 17, y - 6, 3, 5, P.body); rect(x - 17, y - 6, 1, 5, P.bodyS);
-        rect(x - 19, y - 1, 6, 1, P.wingS);
-        rect(x - 15, y - 2, 25, 3, P.body); rect(x - 15, y + 1, 25, 1, P.bodyS);
-        rect(x - 8, y + 2, 20, 2, P.wing); rect(x - 8, y + 4, 20, 1, P.wingS);
-        rect(x - 6, y - 6, 1, 8, dark); rect(x + 8, y - 6, 1, 8, dark);
-        rect(x - 10, y - 9, 23, 2, P.wing); rect(x - 10, y - 7, 23, 1, P.wingS);
-        rect(x - 1, y - 5, 3, 3, "#f0c39a");
-        rect(x - 1, y - 6, 3, 2, C.mountainDark);
-        rect(x + 1, y - 4, 1, 1, C.accent);
-        rect(x - 4, y - 3, 3, 1, C.snow);
-        if (f) { rect(x - 7, y - 4, 3, 1, C.snow); rect(x - 9, y - 5, 2, 1, C.snow); }
-        else { rect(x - 7, y - 3, 3, 1, C.snow); rect(x - 9, y - 2, 2, 1, C.snow); }
-        rect(x + 10, y - 2, 2, 4, dark);
-        if (f) rect(x + 12, y - 7, 1, 13, C.snow); else { rect(x + 12, y - 2, 1, 4, C.snow); rect(x + 12, y - 6, 1, 1, C.cloudShade); rect(x + 12, y + 4, 1, 1, C.cloudShade); }
-        rect(x - 1, y + 5, 1, 2, dark); rect(x - 2, y + 7, 3, 2, dark);
+      // True while the finished race should still be on screen. Only the picture waits: the room has moved on already.
+      function holdFinale(s) {
+        const wrap = root.querySelector(".rc-race");
+        if (s.status !== "done" || s.game !== "race" || !mine || !wrap || wrap.dataset.g !== String(gameNo)) return false;
+        const iWon = s.winnerMe === true;
+        if (!finale) {
+          const ms = reducedMotion() ? FINALE_MS.still : iWon ? FINALE_MS.me : FINALE_MS.other;
+          finale = { until: Date.now() + ms };
+          raceLater(render, ms + 20);
+          playStinger(iWon);
+          setMusic(0);
+          setDanger(0);
+          const b = document.createElement("div");
+          b.className = "rc-banner" + (iWon ? " late" : "");
+          b.setAttribute("role", "status");
+          b.innerHTML = `<span>${esc(winTitle(s))}</span>`;
+          wrap.querySelector(".rc-view").appendChild(b);
+          const box = wrap.querySelector(".rc-me");
+          if (!iWon) box.innerHTML = `<div class="rc-card"><p class="rc-result mid">${esc(winTitle(s))}</p><div class="rc-row"><button type="button" class="rc-btn primary" data-act="rdone">See the results</button></div></div>`;
+          const end = wrap.querySelector('[data-act="rend"]');
+          if (end) end.remove();
+          showScene();
+        }
+        if (Date.now() >= finale.until) return false;
+        showRivals(s);
+        renderOpps(s);
+        return true;
       }
 
       // ---- the race screen: built once per game, then patched every poll ----
@@ -2317,17 +2342,19 @@
           root.classList.add("vs-wide");
           lastKey = "";
           root.innerHTML = `<div class="rc-race" data-g="${gameNo}">
-              <div class="rc-scene"><div class="rc-hud"></div><canvas width="${RW}" height="${RH}" role="img" aria-label="Race to the peak"></canvas></div>
+              <div class="rc-scene"><div class="rc-hud"></div><div class="rc-view"><canvas width="${RW}" height="${RH}" role="img" aria-label="Race to the peak"></canvas><div class="rc-ruler" aria-hidden="true"></div></div></div>
               <div class="rc-me"></div>
               <div class="rc-opps"><p class="vs-lbl">Rivals · live</p><div class="rc-olist"></div></div>
               <div class="rc-foot"></div>
             </div>`;
           wrap = root.querySelector(".rc-race");
-          startScene(wrap.querySelector("canvas"));
+          startScene(wrap, s);
+          window.scrollTo(0, 0);
         }
         if (s.me && s.me.question) syncRace(s);
-        updateScene(s);
-        const hud = `<span>Summit Race</span><span>Peak <b>${fmtFt(peakOf(s))}</b> ft</span>${chapterLabel(s, true) ? `<span>${chapterLabel(s, true)}</span>` : ""}<span>Room ${esc(s.code)}</span>`;
+        showRivals(s);
+        const space = peakOf(s) === SPACE_PEAK;
+        const hud = `<span>${space ? "Space race" : "Summit Race"}</span><span>Peak <b>${fmtFt(peakOf(s))}</b> ft</span>${space ? `<span>World <b>${esc(myStage().name)}</b></span>` : ""}${chapterLabel(s, true) ? `<span>${chapterLabel(s, true)}</span>` : ""}<span>Room ${esc(s.code)}</span>`;
         const hudEl = wrap.querySelector(".rc-hud");
         if (hudEl && hudEl._h !== hud) { hudEl._h = hud; hudEl.innerHTML = hud; }
         renderOpps(s);
@@ -2385,40 +2412,48 @@
         const peak = peakOf(s);
         const players = s.players.slice().sort((a, b) => (b.winner ? 1 : 0) - (a.winner ? 1 : 0) || (Number(b.alt) || 0) - (Number(a.alt) || 0));
         const iWon = s.winnerMe === true;
-        const wname = typeof s.winner === "string" ? s.winner : "";
-        if (stingerFor !== gameNo && raceSeen) {      // only for a race this client was in
-          stingerFor = gameNo;
-          sfx("fanfare");
-          if (iWon) raceLater(() => sfx("great"), 450);
-          music("stinger", iWon ? "win" : "lose");
-        }
+        playStinger(iWon);
         setMusic(0);
-        const title = iWon ? "You reached the peak!" : wname ? `${wname} reached the peak` : "Race over";
+        const title = winTitle(s);
         const pod = (p, place) => p ? `<div class="rc-pod p${place}">${plane(p.name)}<span class="nm">${esc(p.name)}${p.me ? " (you)" : ""}</span><span class="ft">${fmtFt(p.alt)} ft</span><div class="blk">${place}</div></div>` : "";
         const res = Array.isArray(s.results) ? s.results : [];
         const c = { 1: 0, 2: 0, 3: 0, miss: 0 };
         let best = 0, run = 0;
         res.forEach(r => { if (r.correct) { if (c[r.step] != null) c[r.step]++; run++; best = Math.max(best, run); } else { c.miss++; run = 0; } });
-        const hist = res.map((r, i) => {
+        const meP = s.players.find(p => p.me) || {};
+        const total = Math.max(res.length, (Number(meP.solved) || 0) + (Number(meP.misses) || 0)), cut = res.length < total;   // a room only keeps the newest few hundred
+        const all = `<ol class="rc-hist">${res.map((r, i) => {
           const cls = !r.correct ? "miss" : r.step === 3 ? "s3" : r.step === 2 ? "s2" : "";
           const d = Number(r.delta) || 0;
           const tag = !r.correct ? `${r.step === 0 ? "Gave up" : "Missed"}${d < 0 ? ` · fell ${fmtFt(-d)} ft` : ""}`
             : `${({ 1: "Deep recall", 2: "Letter lab", 3: "Picked it" })[r.step] || "Solved"} · +${fmtFt(d)} ft`;
-          return `<li class="${cls}"><div class="ht">${i + 1}. ${esc(tag)}${r.golden ? " · golden" : ""}${r.review ? " · review" : ""}</div><div class="hq">${esc(r.q)}</div><div class="ha">${esc(r.a)}</div></li>`;
-        }).join("");
+          return `<li class="${cls}"><div class="ht">${total - res.length + i + 1}. ${esc(tag)}${r.golden ? " · golden" : ""}${r.review ? " · review" : ""}</div><div class="hq">${esc(r.q)}</div><div class="ha">${esc(r.a)}</div></li>`;
+        }).join("")}</ol>`;
+        // A long race asks the same questions again and again: show each missed one once, and fold the full list away.
+        let hist = all;
+        if (res.length > LONG_LIST) {
+          const by = new Map();
+          res.forEach(r => {
+            const k = r.qid + "|" + r.q, o = by.get(k) || { r, n: 0, miss: 0, last: true };
+            o.n++; if (!r.correct) o.miss++;
+            o.last = r.correct;
+            by.set(k, o);
+          });
+          const missed = Array.from(by.values()).filter(o => o.miss).sort((a, b) => a.last - b.last || b.miss - a.miss);
+          hist = `<p class="vs-lbl" style="margin-top:16px">${missed.length ? `Questions you missed (${missed.length} of ${by.size})` : `You never missed any of the ${by.size} questions.`}</p>
+            ${missed.length ? `<ol class="rc-hist">${missed.map(o => `<li class="${o.last ? "" : "miss"}"><div class="ht">Missed ${o.miss} of ${o.n}${o.last ? " · right the last time" : ""}</div><div class="hq">${esc(o.r.q)}</div><div class="ha">${esc(o.r.a)}</div></li>`).join("")}</ol>` : ""}
+            <details class="rc-all"${histOpen ? " open" : ""}><summary>${cut ? "Last" : "All"} ${res.length} answers in order</summary>${all}</details>`;
+        }
         swap(`
           <div class="px-panel vs-panel">
-            <p class="vs-lbl">Summit Race · peak ${fmtFt(peak)} ft${chapterLabel(s) ? " · " + chapterLabel(s) : ""}</p>
+            <p class="vs-lbl">${peak === SPACE_PEAK ? "Space race" : "Summit Race"} · peak ${fmtFt(peak)} ft${chapterLabel(s) ? " · " + chapterLabel(s) : ""}</p>
             <div class="vs-podium vs-pop">${esc(title)}</div>
             <div class="rc-podium">${pod(players[1], 2)}${pod(players[0], 1)}${pod(players[2], 3)}</div>
-            <ul class="vs-players">${players.map((p, i) => `
+            <ul class="vs-players rc-final">${players.map((p, i) => `
               <li class="${p.me ? "me" : ""}">
                 <span class="vs-rank">${i + 1}</span>${plane(p.name)}
                 <span class="vs-pname rc-pname">${esc(p.name)}<small class="rc-psub">${esc(Number(p.solved) || 0)} solved · ${esc(Number(p.misses) || 0)} missed</small></span>
-                ${p.winner ? '<span class="vs-tag s2">peak</span>' : ""}
-                ${p.host ? '<span class="vs-tag">host</span>' : ""}
-                ${p.me ? '<span class="vs-tag">you</span>' : ""}
-                ${p.away ? '<span class="vs-tag">away</span>' : ""}
+                <span class="rc-ptags">${[p.winner && "peak", p.host && "host", p.me && "you", p.away && "away"].filter(Boolean).map(t => `<span class="vs-tag${t === "peak" ? " s2" : ""}">${t}</span>`).join("")}</span>
                 <span class="vs-score">${fmtFt(p.alt)}</span>
               </li>`).join("")}</ul>
           </div>
@@ -2432,7 +2467,8 @@
                 <div class="rc-stat"><b>${c.miss}</b><span>missed</span></div>
                 <div class="rc-stat"><b>${best}</b><span>best streak</span></div>
               </div>
-              <ol class="rc-hist">${hist}</ol>` : '<p class="vs-muted">You didn\'t answer any questions in this race.</p>'}
+              ${cut ? `<p class="vs-muted">These numbers and the list cover your last ${res.length} answers, out of ${total}.</p>` : ""}
+              ${hist}` : '<p class="vs-muted">You didn\'t answer any questions in this race.</p>'}
           </div>
           ${nextRoundHtml(s)}`);
       }
@@ -2583,6 +2619,7 @@
         if (name === "rpick") { rPick(Number(btn.dataset.i)); return; }
         if (name === "rgiveup") { rGiveUp(); return; }
         if (name === "rnext") { rNext(); return; }
+        if (name === "rdone") { if (finale) { finale.until = 0; render(); } else poll(); return; }
         if (name === "rend") {
           if (!state || !state.isHost || state.status !== "racing") return;
           if (!(endArm && Date.now() - endArm < 3000)) {
@@ -2611,6 +2648,7 @@
         const b = e.target.closest("[data-act]");
         if (b && root.contains(b) && !b.disabled) act(b.dataset.act, b);
       }
+      function onToggle(e) { if (e.target && e.target.classList.contains("rc-all")) histOpen = e.target.open; }   // survives a redraw
       function onSubmit(e) {
         if (e.target && e.target.id === "vsRecallForm") { e.preventDefault(); doRecall(); }
         else if (e.target && e.target.id === "rcRecallForm") { e.preventDefault(); rRecall(); }
@@ -2650,6 +2688,7 @@
       // The online host is about to close or reload the tab with others in the room: let the browser ask first.
       function onBeforeUnload(e) { if (session && hosting() && state && state.players.length > 1) { e.preventDefault(); e.returnValue = ""; } }
       root.addEventListener("click", onClick);
+      root.addEventListener("toggle", onToggle, true);   // toggle doesn't bubble
       root.addEventListener("submit", onSubmit);
       root.addEventListener("input", onInput);
       document.addEventListener("keydown", onKey);
@@ -2667,6 +2706,7 @@
           window.removeEventListener("pagehide", onPageHide);
           window.removeEventListener("beforeunload", onBeforeUnload);
           root.removeEventListener("click", onClick);
+          root.removeEventListener("toggle", onToggle, true);
           root.removeEventListener("submit", onSubmit);
           root.removeEventListener("input", onInput);
           stopScene();
@@ -2700,7 +2740,7 @@
   window.registerMode({
     id: "vsdive",
     name: "Gene Dive Multiplayer",
-    tagline: "Summit Race: Gene Dive against friends, online or on the same Wi-Fi. Every solve climbs your biplane, a miss drops it to the start, first to the peak wins. Watch rivals' progress live, never what they type.",
+    tagline: "Summit Race: Gene Dive against friends, online or on the same Wi-Fi. Every solve flies your biplane past one more mountain, a miss drops it back, first to the peak wins. The longest race goes to space. Watch rivals' progress live, never what they type.",
     inspiredBy: "Gene Dive + krillion.io",
     order: 6,
     mount: makeMount("race")

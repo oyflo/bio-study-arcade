@@ -93,6 +93,7 @@
   // ------------------------------------------------------------------ worlds
   // sky: bands from the zenith to the horizon. haze: what distance fades into. rocks: 2+ palettes, each with
   // r (5 tones, light to dark), a (a second 5-tone rock for strata) and cap (3 tones). ground g: 4 tones + x: 2 accents.
+  // beds (instead of a): five colours for painted strata. layered: the journey shows one of these ranges early on.
   const snowA = ["#f8fcff", "#cfe2f5", "#98b8dc"];
   const WORLDS = {
     alps: {
@@ -113,7 +114,7 @@
         { r: ["#f4ad6c", "#dc844e", "#b9613f", "#8d4536", "#653131"], a: ["#fbd9a6", "#e9b782", "#c79066", "#996851", "#6f4941"], cap: ["#fde6bd", "#eac293", "#b98a6c"] },
         { r: ["#e39a82", "#c07066", "#975158", "#6f3c4b", "#4d2b3d"], a: ["#f6cfb0", "#dca58c", "#b27a72", "#85565d", "#5e3c49"], cap: ["#fbe0c6", "#dfb09c", "#a97a7a"] },
         { r: ["#f3c777", "#dba055", "#b87a44", "#8d593b", "#663f33"], a: ["#e8935c", "#c76e47", "#a0523f", "#783d38", "#552c30"], cap: ["#fdeab8", "#e8c88c", "#b99666"] }],
-      caps: ["none"], bands: 1, tall: { a: ["mesa", "arch", "pillar"], b: ["strata", "needle", "wedge", "hoodoo"] }, low: { a: ["mesa", "arch"], b: ["strata", "wedge"] },
+      caps: ["none"], bands: 1, layered: 1, tall: { a: ["mesa", "arch", "pillar"], b: ["strata", "needle", "slab", "hoodoo"] }, low: { a: ["mesa", "dome"], b: ["strata", "slab"] },
       prop: "cactus", propC: ["#5f9c62", "#356a4c", "#27503f"], ground: "sand", g: ["#f5cf8c", "#eabb74", "#dca662", "#c98f54"], x: ["#fbe0a8", "#b67a4a"],
       far: [["buttes", 0.15, "#eec79b"], ["buttes", 0.1, "#e2ae82"]], sun: { x: 0.62, y: 0.21, r: 10, c: ["#fff3cf", "#ffe29a"] }, clouds: ["#fdf3dc", "#ecd9b8"], cloudN: 2, wisps: 1
     },
@@ -172,6 +173,18 @@
       prop: "tree", propC: ["#9bd46a", "#3c8a54", "#285f48"], ground: "grass", g: ["#7cc482", "#62b07a", "#4d9a72", "#3c8468"], x: ["#a8dc8c", "#2f6f5c"],
       far: [["spires", 0.2, "#afd6c4"], ["spires", 0.13, "#8fc2b2"]], sun: { x: 0.62, y: 0.2, r: 9, c: ["#fffbe0", "#f6f3c0"] }, clouds: ["#f8fdf0", "#cfe6d6"], cloudN: 3, wisps: 1
     },
+    rainbow: {                                   // beds of five colours, the sky and the ground stay quiet
+      name: "Rainbow Peaks", kind: "earth", layered: 1,
+      sky: ["#6796bd", "#7fa8c8", "#98b9d1", "#b1cad8", "#c9d9dc", "#dfe5dc", "#eeecda"], haze: "#d9dfd8", hazeK: 0.95,
+      rocks: [                                   // beds: the two main colours first, then the thin ones
+        { r: ["#eb9a7a", "#c9583f", "#9c403c", "#703039", "#4c2434"], beds: ["#c9543e", "#f2dcaa", "#e2a040", "#43a59c", "#84589e"], cap: ["#fff8e4", "#f2dcaa", "#c4a68c"] },
+        { r: ["#93d0c2", "#469e98", "#35787f", "#2b5767", "#263d52"], beds: ["#419e97", "#f0ddb2", "#cf6545", "#9b528c", "#e6b456"], cap: ["#fff8e4", "#f0ddb2", "#bda890"] },
+        { r: ["#c6a0cc", "#8a5aa0", "#674383", "#4b3266", "#34254b"], beds: ["#85579c", "#eec07a", "#e2806a", "#78c0ac", "#f6e6c0"], cap: ["#fff8e4", "#f6e6c0", "#c0a4a6"] },
+        { r: ["#f2cd85", "#dc9c3e", "#ae703a", "#7d4c38", "#553334"], beds: ["#df9f3e", "#b8483e", "#f5e4b8", "#5b7fb4", "#4ba392"], cap: ["#fff8e4", "#f5e4b8", "#c8a67e"] }],
+      caps: ["none"], tall: { a: ["classic", "arch", "horn"], b: ["slab", "twin", "strata"] }, low: { a: ["dome", "mesa"], b: ["slab", "hump"] },
+      prop: "tuft", propC: ["#a3a866", "#6f7c50", "#4f5c46"], ground: "grass", g: ["#c3bf96", "#b4b189", "#a3a17e", "#8f8f74"], x: ["#d2cda4", "#868a68"],
+      far: [["hills", 0.14, "#bccbd0"], ["hills", 0.09, "#b3bab0"]], sun: { x: 0.63, y: 0.2, r: 9, c: ["#fffbe6", "#fbeec0"] }, clouds: ["#fbfbf2", "#d6dfdd"], cloudN: 3, wisps: 1
+    },
     // --- leaving home ---
     edge: {
       name: "Edge of Space", kind: "sky",
@@ -213,7 +226,7 @@
         { r: ["#f09a62", "#cb6a40", "#9e4931", "#733329", "#4d2324"], a: ["#f7bf8c", "#da9260", "#b06a48", "#814a39", "#58332e"], cap: ["#fff0e2", "#f0cfb8", "#c59a88"] },
         { r: ["#d67f66", "#ab5749", "#803c3a", "#5b2a2f", "#3d1d25"], a: ["#eda27c", "#c87658", "#9a5344", "#6f3a36", "#4b282b"], cap: ["#fff0e2", "#f0cfb8", "#c59a88"] },
         { r: ["#e6b27a", "#c08654", "#93613f", "#6a4432", "#482e28"], a: ["#cf6f46", "#a54e37", "#79382e", "#562828", "#3a1c20"], cap: ["#fff0e2", "#f0cfb8", "#c59a88"] }],
-      caps: ["none", "none", "frost"], bands: 1, tall: { a: ["mesa", "jagged", "horn"], b: ["strata", "volcano2", "wedge"] }, low: { a: ["shield", "mesa"], b: ["strata", "crater"] }, craters: 2,
+      caps: ["none", "none", "frost"], bands: 1, tall: { a: ["mesa", "arch", "jagged"], b: ["strata", "volcano2", "slab"] }, low: { a: ["shield", "mesa"], b: ["strata", "crater"] }, craters: 2,
       prop: "rock", propC: ["#e08a58", "#7c382b", "#552625"], ground: "sand", g: ["#e28a56", "#d17647", "#bb633c", "#a05134"], x: ["#f0a06c", "#8a422e"],
       far: [["shield", 0.16, "#cf9069"], ["buttes", 0.09, "#b9714f"]], sun: { x: 0.62, y: 0.2, r: 5, c: ["#eaf6ff", "#c7dbe8"] }, gear: 2, moons: 1, wisps: 1, clouds: ["#eec39a", "#d9a27a"], cloudN: 2, bits: "dust"
     },
@@ -291,7 +304,7 @@
         { r: ["#f2a3a0", "#c8707f", "#984d6b", "#6c3657", "#482541"], a: ["#fbe3c0", "#e2b49c", "#b68484", "#865e6c", "#5d4054"], cap: ["#fff3d6", "#f0cdb0", "#b98f94"] },
         { r: ["#b79ad6", "#8a6cb4", "#634a8f", "#46346c", "#2f234c"], a: ["#f0cfc4", "#caa0aa", "#9a758f", "#705470", "#4c3a54"], cap: ["#fff3d6", "#f0cdb0", "#b98f94"] },
         { r: ["#f0c57e", "#c8935c", "#996a4c", "#6e4a42", "#4a3238"], a: ["#d98a86", "#b0616a", "#83465a", "#5d3249", "#3f2237"], cap: ["#fff3d6", "#f0cdb0", "#b98f94"] }],
-      caps: ["none"], bands: 1, tall: { a: ["arch", "pillar", "mesa"], b: ["hoodoo", "strata", "needle", "wedge"] }, low: { a: ["arch", "mesa"], b: ["strata", "wedge"] },
+      caps: ["none"], bands: 1, tall: { a: ["arch", "pillar", "mesa"], b: ["hoodoo", "strata", "needle", "slab"] }, low: { a: ["dome", "mesa"], b: ["strata", "slab"] },
       prop: "cactus", propC: ["#4fb0a0", "#256a70", "#1b505a"], ground: "sand", g: ["#f0c0a0", "#e2a890", "#cf9084", "#b57a7c"], x: ["#fbd9b4", "#9a6472"],
       far: [["buttes", 0.17, "#a5b596"], ["spires", 0.12, "#b79a90"]], sun: { x: 0.64, y: 0.21, r: 11, c: ["#fff6cc", "#ffe08a"] }, sun2: { x: 0.725, y: 0.31, r: 6, c: ["#ffd0b0", "#ff9a7a"] }, gear: 2, clouds: ["#e9f0cc", "#b8cfae"], cloudN: 2, wisps: 1
     },
@@ -319,6 +332,7 @@
     }
   };
   const EARTH = Object.keys(WORLDS).filter(k => WORLDS[k].kind === "earth");
+  const LAYERED = EARTH.filter(k => WORLDS[k].layered);
   const NAMED = ["moon", "mars", "venus", "io", "europa", "titan", "pluto"];
   const ALIEN = Object.keys(WORLDS).filter(k => WORLDS[k].alien);
   const worldId = id => (Object.prototype.hasOwnProperty.call(WORLDS, id) ? id : "alps");
@@ -336,7 +350,13 @@
     const add = (id, n) => { for (let i = 0; i < n; i++) out.push(id); };
     let bag = [], last = "", round = 0;
     const biome = (list, salt) => {
-      if (!bag.length) { bag = shuffled(list, sd + salt + 97 * round++); if (bag[0] === last) bag.push(bag.shift()); }
+      if (!bag.length) {
+        bag = shuffled(list, sd + salt + 97 * round);
+        if (bag[0] === last) bag.push(bag.shift());
+        if (!round++ && !bag.slice(0, 3).some(k => LAYERED.includes(k))) {       // one of the first three ranges is strongly layered
+          const i = hash(sd, 3, 52) % 3, j = bag.indexOf(LAYERED[hash(sd, 4, 52) % LAYERED.length]), t = bag[i]; bag[i] = bag[j]; bag[j] = t;
+        }
+      }
       return last = bag.shift();
     };
     const earth = n => {                         // n mountains in runs of 3-5
@@ -389,8 +409,14 @@
   // ---------- silhouettes: a list of parts, front one first. Units: x in half widths (-1..1), heights in mountain heights (0..1)
   const WIDTH = {                                // half width / full mountain height
     classic: 0.57, twin: 0.58, mesa: 0.5, strata: 0.56, volcano: 0.58, volcano2: 0.62, vtwin: 0.6, jagged: 0.58, dome: 0.54, hump: 0.56, shield: 0.66, needle: 0.44,
-    crater: 0.6, arch: 0.52, pillar: 0.42, hoodoo: 0.42, shard: 0.46, geode: 0.5, mushroom: 0.5, shelf: 0.46, morel: 0.4, goal: 0.9, horn: 0.58, wedge: 0.5
+    crater: 0.6, arch: 0.56, slab: 0.62, pillar: 0.42, hoodoo: 0.42, shard: 0.46, geode: 0.5, mushroom: 0.5, shelf: 0.46, morel: 0.4, goal: 0.9, horn: 0.58, wedge: 0.5
   };
+  const BEDS = 1024;                             // rows of a bed table; it spans 4 mountain heights
+  const bedTones = c => [["#fff4d8", 0.46], ["#fff4d8", 0.06], ["#6a2f52", 0.3], ["#3f2450", 0.54], ["#281b3e", 0.72]].map(t => mixc(rgb(c), rgb(t[0]), t[1]));
+  function bedPicker(R, n) {                     // colours 0-1 for the thick beds, the rest for the thin ones, never the same twice in a row
+    let was = -1;
+    return thick => { let c = thick ? (R() < 0.82 ? +(R() < 0.45) : 2 + Math.floor(R() * (n - 2))) : 2 + Math.floor(R() * (n - 2)); if (c === was) c = (c + 1) % n; return was = c; };
+  }
   function buildSpec(m, h) {
     const W = WORLDS[m.world], R = stream(m.seed), parts = [], f = m.flip ? -1 : 1;
     const S = () => hash(m.seed, parts.length, 5) & 65535;
@@ -449,9 +475,27 @@
         if (a < 0.6) mesa(0.66, 0.44 + b * 0.14, 0.15, 0.34, 0.4);
         mesa(-0.06, 1, 0.5 + c * 0.1, 0.92, 0.36, { main: 1 });
         break;
-      case "arch":
-        mesa(0, 1, 0.66, 0.96, 0.2, { main: 1, hole: [0.14 * f, 0.22, 0.52] });
+      case "arch": {                            // rock you can look through. holes: [middle, half width, height]
+        const free = a < 0.45, two = a > 0.76, w = free ? 0.4 - a * 0.14 : 0.37;
+        parts.push({ t: "arch", x: 0, h: 1, w: free ? 0.76 : 0.84, f, drop: free ? 0.1 : two ? 0.16 : 0.26, e: free ? 2.5 : 5, s: S(), main: 1,
+          holes: free ? [[(0.04 + b * 0.06) * f, w, 0.7 + c * 0.05]] : two ? [[0.3 * f, 0.31, 0.62 + c * 0.05], [-0.4 * f, 0.16, 0.4 + b * 0.08]] : [[(0.12 + b * 0.12) * f, w, 0.62 + c * 0.05]] });
         break;
+      }
+      case "slab": {                            // a stack of beds, tilted as one: a long ramp, a stepped end
+        const dip = 0.4 + b * 0.18, slab = (x, top, w, o) => {
+          const D = [0], hard = [], l = [], e = [], col = [], pick = bedPicker(R, 5), m0 = dip * w / top;
+          let k = 0, edge = 0.42, from = -0.44 - R() * 0.12;
+          while (D[k] < 2.2) {
+            hard[k] = (k & 1) ^ 1; l[k] = from; e[k] = edge; col[k] = pick(hard[k]);
+            D[k + 1] = D[k] + (hard[k] ? 0.085 + R() * 0.07 : 0.035 + R() * 0.035) / Math.sqrt(top);
+            edge += hard[k] ? 0.045 : 0.012; from -= hard[k] ? 0.03 + R() * 0.2 : 0.02; k++;
+          }
+          parts.push(Object.assign({ t: "slab", x: x * f, h: top, w, f, m: m0, D, hard, l, e, col, s: S() }, o));
+        };
+        if (c > 0.2) slab(-0.28 - c * 0.28, 0.34 + a * 0.16, 0.38 + a * 0.14);
+        slab(0.04, 1, 0.96, { main: 1 });
+        break;
+      }
       case "strata": {
         const n = 3 + (a * 2.2 | 0);
         for (let k = 0; k < n; k++) {
@@ -522,10 +566,16 @@
         cone(0, 1, 0.9, 0.9, 1.15, { main: 1 });
     }
     const q = W.rocks[m.rock % W.rocks.length], blk = ["#000000", "#000000", "#000000"];
-    const pal = [blk[0]].concat(q.r, q.cap || snowA, q.a || q.r, q.veg || W.veg || q.r.slice(1, 4), W.glow || ["#ffe27a", "#ff7a2e"], W.propC || blk, [q.r[4]], [(q.cap || snowA)[0]]).map(rgb);
+    const pal = [blk[0]].concat(q.r, q.cap || snowA, q.a || q.r, q.veg || W.veg || q.r.slice(1, 4), W.glow || ["#ffe27a", "#ff7a2e"], W.propC || blk, [q.r[4]], [(q.cap || snowA)[0]], ...(q.beds || []).map(bedTones)).map(rgb);
     const spec = { m, h, parts, pal, W, hw: (WIDTH[m.shape] || 0.6) * (0.82 + 0.18 * h), craters: [], bands: m.bands, cap: m.cap, under: W.float ? 0.34 + a * 0.12 : 0, mips: {}, off: 0 };
-    const mp = parts.find(p => p.main); if (mp) spec.off = mp.x * spec.hw;       // the summit stands on the flight line, not the middle of the foot
-    if (W.craters && !/mesa|strata|needle/.test(m.shape)) {
+    const mp = parts.find(p => p.main); if (mp) spec.off = (mp.x + (mp.t === "slab" ? SLABX * mp.w * mp.f : 0)) * spec.hw;       // the summit stands on the flight line, not the middle of the foot
+    if (q.beds) {                                // painted mountains: uneven beds from far below the foot to far above the summit
+      const bold = R() < 0.62 && !/mesa|strata/.test(m.shape), pick = bedPicker(R, 5);
+      spec.beds = new Uint8Array(BEDS);
+      for (let y = 0, k = 0; y < BEDS; k++) { const thick = !(k & 1) || R() < 0.2, c = pick(thick), y1 = y + (thick ? 0.065 + R() * 0.095 : 0.024 + R() * 0.03) * BEDS / 4; for (; y < y1 && y < BEDS; y++) spec.beds[y] = c; }
+      spec.tilt = (bold ? 0.2 + R() * 0.22 : R() * 0.08) * (R() < 0.5 ? -1 : 1); spec.fold = bold ? 0.12 : 0.2; spec.rel = 0;
+    }
+    if (W.craters && !/mesa|strata|needle|arch|slab/.test(m.shape)) {
       for (let k = 0; k < W.craters; k++) spec.craters.push([(R() - 0.5) * 1.3, 0.08 + R() * 0.5, 0.045 + R() * 0.07]);
     }
     return spec;
@@ -565,10 +615,30 @@
       const e = (u - p.x - p.cut) * (p.cut < 0 ? -1 : 1) + (n1(u * 24, p.s + 3) - 0.5) * 0.02;   // past the edge it drops to a heap of fallen rock
       return e <= 0 ? top : Math.min(top, Math.max(p.h * (1 - e * 4.6), 0.56 * p.h * Math.pow(Math.max(0, 1 - d), 0.8) + (n1(u * 17, p.s + 4) - 0.5) * 0.05));
     }
+    if (p.t === "arch") {
+      d = (u - p.x) * p.f; const e = Math.abs(d) / p.w, foot = 0.2 * Math.pow(Math.max(0, 1 - Math.max(0, e - 0.86) / 0.33), 1.3);
+      if (e >= 1.19) return -1;
+      return Math.max(foot + (n1(u * 17, p.s + 4) - 0.5) * 0.02, e >= 1 ? 0 : p.h * Math.pow(1 - Math.pow(e, p.e), 1 / 2.6) - p.drop * smooth((d + 0.25) / 0.95) - (n1(u * 8, p.s) > 0.6 ? 0.022 : 0) - n1(u * 15, p.s + 1) * 0.02);
+    }
+    if (p.t === "slab") {
+      d = (u - p.x) * p.f / p.w;
+      let top = slabFoot(p, d);
+      for (let k = 0; k < p.hard.length; k++) if (d >= p.l[k] && d < p.e[k]) { top = Math.max(top, d < SLABX ? 1 - (SLABX - d) * p.m - p.D[k] : 1 - p.D[k] / (1 + 0.2 * p.m) - (k ? 0 : (d - SLABX) * 0.2)); break; }
+      return top <= 0 ? -1 : p.h * (top - (n1(u * 19, p.s) > 0.6 ? 0.012 : 0));
+    }
     if (p.t === "prism") {                       // only used for the outline: sampled in inPrism
       return p.h;
     }
     return p.h;
+  }
+  const SLABX = 0.32;                            // the corner of a slab: the ramp and its long face on one side, the broken end on the other
+  const slabFoot = (p, d) => Math.max(0.3 * Math.pow(Math.max(0, 1 - Math.abs(d - 0.5) / 0.48), 1.2), 0.2 * Math.pow(Math.max(0, 1 - Math.abs(d + 0.5) / 0.46), 1.1)) + (n1(d * 15 + 30, p.s + 2) - 0.5) * 0.03;
+  function inHole(p, u, v) {                     // 2: open, 1: the dark inner side of the opening, 0: rock
+    for (let k = 0; k < p.holes.length; k++) {
+      const H = p.holes[k], wob = (n1(v * 8 + k * 9, p.s + 5) - 0.5) * 0.07, at = (x, y) => { x = Math.abs(x - H[0] - wob) / (H[1] * (0.84 + 0.16 * Math.min(1, v / H[2] * 2))); y = Math.max(0, y) / (H[2] + (n1(u * 9, p.s + 6) - 0.5) * 0.05); return x < 1 && y < 1 && Math.pow(x, 2.3) + Math.pow(y, 2.6) < 1; };
+      if (at(u, v)) return at(u - 0.085, v + 0.035) ? 2 : 1;
+    }
+    return 0;
   }
   function inside(p, u, v, top) {
     if (p.t === "prism") {
@@ -588,19 +658,17 @@
       return x < p.w * (0.42 + 0.35 * Math.pow(1 - v / b, 2));
     }
     if (v >= top || (p.base && v < p.base)) return false;
-    if (p.hole) {
-      const x = (u - p.hole[0]) / p.hole[1], y = v / p.hole[2];
-      if (y < 1 && Math.abs(x) < Math.sqrt(Math.max(0, 1 - y * y * y))) return false;
-    }
-    return true;
+    return !(p.holes && inHole(p, u, v) === 2);
   }
 
   const toneOf = L => (L > 0.82 ? 1 : L > 0.56 ? 2 : L > 0.36 ? 3 : L > 0.17 ? 4 : 5);
-  // colour index of a point: 1-5 rock, 6-8 cap, 9-13 second rock, 14-16 plants, 17-18 glow
+  const rock = (sp, u, v, alt, t) => (sp.beds ? 23 + 5 * sp.beds[clamp((v * sp.h + sp.tilt * u + (n1(u * 2.4 + 7, sp.m.seed & 4095) - 0.5) * sp.fold + sp.rel + 1.5) * BEDS / 4 | 0, 0, BEDS - 1)] : alt ? 8 : 0) + t;
+  // colour index of a point: 1-5 rock, 6-8 cap, 9-13 second rock, 14-16 plants, 17-18 glow, 24-48 the five colours of painted beds
   function shade(sp, p, u, v, top) {
     const s = p.s, big = sp.big;
     let L, alt = !!p.alt, cap = 0, A = 0, bare = false, dy = clamp((p.h - v) / p.h, 0, 1);
     const below = top - v;
+    sp.rel = 0;
     if (p.t === "cone" || (p.t === "vol" && !p.bulge)) {
       const w = p.t === "vol" ? p.w : u < p.x ? p.wl : p.wr, sp0 = p.t === "vol" ? p.rim * 0.8 : 0.05;
       A = (u - p.x) / (w * (Math.pow(dy, p.c > 1 ? 1 / p.c : 1) * (1 - sp0) + sp0));
@@ -617,7 +685,7 @@
       L = (A < ridge ? 0.69 : 0.265) + der * 1.15;
       if (big && A < ridge) L += (n2(A * 9 + 5, dy * 6, s + 4) - 0.5) * 0.12;
       if (p.skirt) L = (u < p.x ? 0.6 : 0.36) + der;
-      cap = (g0 - 0.5) * 0.34;
+      cap = (g0 - 0.5) * 0.34; sp.rel = ((g0 - 0.5) * 0.26 * Math.min(1, dy * 3) * (1.15 - dy * 0.6) + Math.abs(A - ridge) * dy * 0.1) * Math.min(1, w * 1.3);      // beds bend around spurs and gullies
     } else if (p.t === "mesa") {
       const tl = p.h * p.tal, x = (u - p.x) / p.wt;
       if (v < tl && Math.abs(u - p.x) > p.wt * 0.0) {                                          // scree at the foot
@@ -626,7 +694,7 @@
           A = (u - p.x) / (p.wb * (1.15 - v / p.h));
           L = (A < 0.12 ? 0.64 : 0.3) + (n2(A * 13 + 9, dy * 2.5, s) - 0.5) * 0.5 + (n2(u * 36, v * 30, s + 3) - 0.5) * 0.22;
           if (sp.bands) alt = bandAlt(sp, u, v) && L < 0.62;
-          return (alt ? 8 : 0) + toneOf(L);
+          return rock(sp, u, v, alt, toneOf(L));
         }
       }
       const face = 0.3 + (n1(v * 9, s + 3) - 0.5) * 0.16;
@@ -641,13 +709,33 @@
       const X5 = A * 3.4 + 20 + (n1(v * 4, s + 5) - 0.5), g0 = n2(X5, v * 2, s) * 0.7 + n2(X5 * 2.4, v * 3, s + 1) * 0.3, g1 = n2(X5 + 0.6, v * 2 + 0.1, s) * 0.7 + n2(X5 * 2.4 + 0.9, v * 3, s + 1) * 0.3;
       L = 0.62 - A * 0.4 + (g1 - g0) * 0.62 + (v / p.h - 0.5) * 0.14;
       if (below < 0.03 && A < 0.1) L += 0.16;
-      cap = (g0 - 0.5) * 0.3;
+      cap = (g0 - 0.5) * 0.3; sp.rel = (g0 - 0.5) * 0.18;
       if (p.cut) {                                                                               // the face: flutes from top to bottom, then scree
         const sg = p.cut < 0 ? -1 : 1, e = (u - p.x - p.cut) * sg + 0.1 + v * 0.06 + (n1(v * 9, s + 8) - 0.5) * 0.05, sc = 0.5 * p.h * Math.max(0, 1 - e * 0.9) + (n1(u * 13, s + 9) - 0.5) * 0.12;
         if (e > 0 && v > sc) { bare = true; L = (sg > 0 ? 0.27 : 0.84) + (n2(u * 30, v * 2.4, s + 6) - 0.5) * (sg > 0 ? 0.42 : 0.6); }
         else if (e > 0) L = (sg > 0 ? 0.4 : 0.66) + (n2(u * 15, v * 13, s + 7) - 0.5) * 0.5;
       }
       if (p.bulge && Math.abs(u - p.x) < p.rim * p.w && v > p.h - p.dip * 0.75) return 5;
+    } else if (p.t === "arch") {
+      const x = (u - p.x) / p.w, foot = 0.17 * Math.pow(Math.max(0, 1 - Math.abs(Math.abs(x) - 0.75) / 0.5), 0.8) + (n1(u * 14, s + 7) - 0.5) * 0.08;
+      if (v < foot) { L = (x < 0 && x > -0.6 || x > 0.8 ? 0.34 : 0.62) + (n2(u * 13 + 9, v * 9, s) - 0.5) * 0.5 + (n2(u * 36, v * 30, s + 3) - 0.5) * 0.22; return rock(sp, u, v, sp.bands && L < 0.62 && bandAlt(sp, u, v), toneOf(L)); }
+      const side = 0.66 + (n1(v * 9, s + 3) - 0.5) * 0.2;
+      L = (x < -0.8 ? 0.86 : x < side ? 0.63 : 0.27) + (n2(u * 22, v * 2.4, s + 6) - 0.5) * (sp.bands ? 0.2 : 0.46);   // faint flutes where level beds cross them: no plaid
+      if (inHole(p, u, v)) L = 0.2 + (n2(u * 30, v * 6, s + 8) - 0.5) * 0.3;
+      else if (inHole(p, u - 0.03, v)) L = 0.95;                                                  // the far edge catches the light
+      else if (below < 0.045) L = x < side ? 0.95 : 0.46;
+      cap = (n1(u * 13, s + 8) - 0.5) * 0.22;
+    } else if (p.t === "slab") {
+      const d = (u - p.x) * p.f / p.w, y = v / p.h, ec = SLABX + (1 - y) * 0.2 + (n1(y * 12, s + 3) - 0.5) * 0.05, end = d > ec;
+      if (y < slabFoot(p, d) * 0.92 + (n1(d * 21, s + 7) - 0.5) * 0.1) { L = (u < p.x + p.w * 0.35 ? 0.62 : 0.34) + (n2(u * 13 + 9, v * 7, s) - 0.5) * 0.5 + (n2(u * 36, v * 30, s + 3) - 0.5) * 0.22; return rock(sp, u, v, sp.bands && L < 0.62 && bandAlt(sp, u, v), toneOf(L)); }
+      const q = 1 - (SLABX - Math.min(d, ec)) * p.m - y + (n1(d * 5, s + 4) - 0.5) * 0.02;         // depth below the ramp
+      let k = 0; while (k < p.hard.length - 1 && q >= p.D[k + 1]) k++;
+      const thick = p.D[k + 1] - p.D[k], fr = (q - p.D[k]) / thick, at = d + q * 0.4, j = Math.floor(at * 15 + n1(at * 4, s + k) * 3);
+      L = end ? (p.f > 0 ? 0.27 : 0.86) : p.f > 0 ? 0.66 : 0.5;
+      if (p.hard[k]) { L += (rnd(j, k, s) - 0.5) * 0.3; if ((q - p.D[k]) * p.h < 0.016) L += 0.34; else if (fr > 0.86) L -= 0.16; }
+      else L -= fr < 0.5 ? 0.3 : 0.14;                                                             // soft beds lie back, in the shade of the next hard one
+      if (below < 0.02 && !end) L = 1;
+      return (sp.beds ? 23 + 5 * p.col[k] : p.hard[k] && p.col[k] !== 1 ? 0 : 8) + toneOf(L);
     } else if (p.t === "prism") {
       const x = (u - p.x - p.lean * v * 0.9) / p.w, tip = p.h - p.w * 1.35, e1 = v > tip ? -0.3 + (v - tip) * 1.4 : -0.3, e2 = v > tip ? 0.42 - (v - tip) * 1.6 : 0.42;
       L = x < e1 ? 0.7 : x < e2 ? 0.48 : 0.25;
@@ -723,7 +811,7 @@
         return q > 0.62 ? 14 : q > 0.36 ? 15 : 16;
       }
     }
-    return (alt ? 8 : 0) + t;
+    return rock(sp, u, v, alt, t);
   }
   function bandAlt(sp, u, v) {
     if (sp.m.shape === "wedge") v -= (u - sp.parts[1].x) * 0.42 * (sp.m.flip ? -1 : 1);   // its layers tilt with the slab
@@ -768,7 +856,7 @@
       }
       else if (d[(oy - 1) * w + x]) {            // the foot bows towards the viewer and is never a straight cut
         const b = Math.round((Math.sqrt(Math.max(0, 1 - u * u)) * 0.045 + (n1(u * 9 + 3, sp.m.seed & 8191) - 0.5) * 0.026) * size);
-        for (let y = oy; y < Math.min(h, oy + b); y++) { sp.cx = x - ox; sp.cy = oy - y; d[y * w + x] = shade(sp, sp.parts[low], u, 0.5 / Hm, tops[low]); }
+        for (let y = oy; y < Math.min(h, oy + b); y++) { sp.cx = x - ox; sp.cy = oy - y; d[y * w + x] = shade(sp, sp.parts[low], u, sp.beds ? (oy - y - 0.5) / Hm : 0.5 / Hm, tops[low]); }
       }
       prof[x] = first < 0 ? 0 : oy - first;
     }
@@ -785,16 +873,16 @@
     const put = (x, y, w, h, c) => {
       for (let j = Math.max(0, y); j < Math.min(g.oy, y + h); j++) for (let i = Math.max(0, x); i < Math.min(g.w, x + w); i++) g.d[j * g.w + i] = c;
     };
-    const n = { pine: 22, tree: sp.W.vegV > 0.5 ? 0 : 14, cactus: 6, rock: 7, shard: 7, shroom: 8 }[kind] || 0, list = [];
+    const n = { pine: 22, tree: sp.W.vegV > 0.5 ? 0 : 14, cactus: 6, tuft: 13, rock: 7, shard: 7, shroom: 8 }[kind] || 0, list = [];
     for (let i = 0; i < n; i++) {
       const u = (R() * 2 - 1) * 0.93, q = R(), z = 0.7 + R() * 0.6;
       const x = Math.round(g.ox + u * g.hw), top = g.prof[clamp(x, 0, g.w - 1)];
       const lim = kind === "pine" ? 0.3 * size : kind === "tree" && sp.W.vegV > 0.5 ? 0.7 * size : 0.14 * size;
       let v = Math.min(top, q * lim);
-      if (kind === "cactus" || kind === "shroom" || kind === "rock" && /mesa|strata|pillar|hoodoo|arch/.test(sp.m.shape)) {
-        v = /mushroom|shelf|morel/.test(sp.m.shape) ? 0 : q * 0.03 * size;
+      if (kind === "cactus" || kind === "tuft" || kind === "shroom" || kind === "rock" && /mesa|strata|pillar|hoodoo|arch|slab/.test(sp.m.shape)) {
+        v = /mushroom|shelf|morel/.test(sp.m.shape) ? 0 : q * (kind === "tuft" ? 0.08 : 0.03) * size;
         const e = Math.max(2, Math.round(size * 0.02)), flat = x > e && x < g.w - e - 1 && Math.abs(g.prof[x - e] - top) < 2 && Math.abs(g.prof[x + e] - top) < 2;
-        if (kind !== "shroom" && i & 1 && flat && top > 0.1 * g.Hm && top < 0.9 * g.Hm) v = top;                // up on a step of the outline
+        if (kind !== "shroom" && kind !== "tuft" && sp.m.shape !== "arch" && i & 1 && flat && top > 0.1 * g.Hm && top < 0.9 * g.Hm) v = top;                // up on a step of the outline
       }
       list.push([x, Math.round(g.oy - v), z]);
     }
@@ -814,6 +902,10 @@
         put(x, y - H, t, H, 19); put(x + t - (t > 1 ? 1 : 0), y - H, 1, H, 20);
         put(x - 2 * t, y - Math.round(H * 0.6), t * 2, 1, 19); put(x - 2 * t, y - Math.round(H * 0.85), 1, Math.round(H * 0.3), 19);
         put(x + t, y - Math.round(H * 0.45), t * 2, 1, 20); put(x + 3 * t - 1, y - Math.round(H * 0.7), 1, Math.round(H * 0.3), 20);
+      } else if (kind === "tuft") {               // low round bushes at the foot
+        const r = Math.round(2.6 * k * z);
+        if (r < 1) return;
+        put(x - r, y - r, r * 2 + 1, r, 20); put(x - r + 1, y - r - 1, r * 2 - 1, 1, 19); put(x - r, y - r, r, Math.max(1, r >> 1), 19); put(x - r + 1, y - 1, r * 2, 1, 21);
       } else if (kind === "rock") {
         const r = Math.round(3 * k * z);
         if (r < 1) return;
@@ -926,14 +1018,15 @@
     // camera: x = VX - K / z, y = HY + (camera height - height) / z; the next mountain rests at z = 1, the plane flies at z = ZP
     const PX = Math.round(W * 0.24), HY = Math.round(H * 0.643), VX = Math.round(W * 1.06) - rulerW, K = (VX - PX) * ZP, M = H * 0.595, E0 = H * 0.2;
     const RISE = 0.07, CRUISE = Math.round(H * 0.5), GROUNDY = Math.round(HY + E0 / ZP) - 9;
-    const YMIN = opts.tag ? (H < 240 ? 34 : 50) : (H < 240 ? 30 : 52), LABEL_MIN = opts.top != null ? opts.top : opts.ruler || opts.goal !== undefined || H < 240 ? 3 : 37;
+    const LK = opts.labelScale || (H < 240 || opts.ruler ? 1 : 2);      // pixel size of the label over the summit and of the small line on the title card
+    const YMIN = opts.tag ? (H < 240 ? 34 : 50) : (H < 240 ? 30 : 52), HIGH = YMIN - 5, LABEL_MIN = opts.top != null ? opts.top : opts.ruler || opts.goal !== undefined || H < 240 ? 3 : 37;
 
     let C = readTokens(opts.palette), tokensAt = 0;
     let seed = seedOf(opts.seed), world = worldId(opts.world), index = 0;
     let cam = 0;                                 // the next mountain has number cam + 0 at depth w = 1
     let E = E0, py = CRUISE, pitch = 0, grounded = false, runwayCam = null;
     let last = null, clock = 0, move = null, card = null, shake = 0, raf = 0, dead = false;
-    let heightFn = null, label = "", goal = null, marks = {}, rivals = [], smoke = [], rng = stream(seed ^ 991), texts = [];
+    let heightFn = null, spare = null, label = "", goal = null, marks = {}, rivals = [], smoke = [], rng = stream(seed ^ 991), texts = [];
     let specs = new Map(), skyBuf = null, skyFor = "", trail = 0;
     const warned = {};
 
@@ -945,9 +1038,9 @@
     const emit = (name, data) => call(opts.onEvent, name, data);
 
     // ---- mountains
-    const hOf = i => {
+    const hOf = (i, id = world) => {
       if (heightFn) { let h = NaN; try { h = Number(heightFn(i)); } catch (e) { if (manual) throw e; } if (isFinite(h) && h > 0) return clamp(h, 0.35, 1.08); }
-      return mountain(world, i, seed).h;
+      return mountain(id, i, seed).h;
     };
     function specOf(i) {
       const h = Math.round(hOf(i) * 100) / 100, key = world + "|" + i + "|" + h;
@@ -993,7 +1086,7 @@
       const x1 = Math.min(W, x + w), y1 = Math.min(H, y + h); if (x < 0) x = 0; if (y < 0) y = 0;
       for (let j = y; j < y1; j++) { const o = j * W; for (let i = x; i < x1; i++) F[o + i] = over(F[o + i], c, a); }
     }
-    function text(t, x, y, c, k, align, a) {     // y = top; returns the width
+    function text(t, x, y, c, k, align, a, line) {   // y = top; line: an outline at scale 2 too; returns the width
       k = k || 1;
       const g = glyphs(t), dark = P(C.bg);
       if (!g) {                                  // letters outside the pixel font: let the browser draw them
@@ -1001,7 +1094,7 @@
         texts.push([String(t), Math.round(x), Math.round(y), c, size, align || "left", a == null ? 1 : a]);
         return w;
       }
-      const m = textMask(g, k), w = textW(g, k), al = a == null ? 1 : a;
+      const m = textMask(g, k, line || k === 1), w = textW(g, k), al = a == null ? 1 : a;
       x = Math.round(align === "center" ? x - w / 2 : align === "right" ? x - w : x) - 1; y = Math.round(y) - 1;
       for (let j = Math.max(0, -y); j < m.h && y + j < H; j++) for (let i = Math.max(0, -x); i < m.w && x + i < W; i++) {
         const q = m.d[j * m.w + i], o = (y + j) * W + x + i;
@@ -1010,8 +1103,8 @@
       return w;
     }
     let maskN = 0, masks = {};
-    function textMask(g, k) {                    // 2 = letter, 1 = outline; the letters start at (1, 1)
-      const key = k + g;
+    function textMask(g, k, line) {              // 2 = letter, 1 = shadow and outline; the letters start at (1, 1)
+      const key = (line ? "o" : "") + k + g;
       if (masks[key]) return masks[key];
       if (++maskN > 120) { maskN = 1; masks = {}; }
       const w = textW(g, k) + 2 + k, h = 8 * k + 2 + k, d = new Uint8Array(w * h), box = (x, y, v) => { for (let j = 0; j < k; j++) for (let i = 0; i < k; i++) if (d[(y + j) * w + x + i] < v) d[(y + j) * w + x + i] = v; };
@@ -1022,7 +1115,7 @@
           if (!(f[i] >> j & 1)) continue;
           const x = cx + i * k, y = 1 + j * k;
           box(x, y, 2); box(x + k, y + k, 1);
-          if (k === 1) { box(x - 1, y, 1); box(x + 1, y, 1); box(x, y - 1, 1); box(x, y + 1, 1); }
+          if (line) { box(x - 1, y, 1); box(x + 1, y, 1); box(x, y - 1, 1); box(x, y + 1, 1); }
         }
         cx += ((f ? f.length : 3) + 1) * k;
       }
@@ -1054,16 +1147,17 @@
           for (let y = 0; y < len; y++) set(x, base - y, c, Math.ceil((1 - y / len) * 4) / 4 * 0.42 * fade);
         }
       }
+      const aside = LK > 1 ? 0.05 : 0;             // suns make room for the big label over the next summit
       [w.sun, w.sun2].forEach(u => {
         if (!u) return;
-        const cx = Math.round((W - rulerW) * u.x), cy = Math.round(H * u.y), r = u.r, c = u.c.map(col), glow = r + Math.max(3, r * 0.45);
+        const cx = Math.round((W - rulerW) * (u.y < 0.4 ? u.x + aside : u.x)), cy = Math.round(H * u.y), r = u.r, c = u.c.map(col), glow = r + Math.max(3, r * 0.45);
         for (let y = -Math.ceil(glow); y <= glow; y++) for (let x = -Math.ceil(glow); x <= glow; x++) {
           const d = x * x + y * y;
           if (d <= r * r + r * 0.4) { if (u.cut && y > 0 && (y % 6 === 4 || (y > r * 0.6 && y % 3 === 1))) continue; set(cx + x, cy + y, pack(y > r * 0.35 ? c[1] : c[0])); }
           else if (d <= glow * glow) set(cx + x, cy + y, pack(c[0]), 0.28);
         }
       });
-      if (w.moons) { const mx = Math.round((W - rulerW) * 0.7), my = Math.round(H * 0.17); for (let y = -3; y <= 3; y++) for (let x = -4; x <= 4; x++) if (x * x * 0.7 + y * y <= 9) set(mx + x, my + y + 2, P(x - y > 1 ? "#a98066" : "#dcb894")); }
+      if (w.moons) { const mx = Math.round((W - rulerW) * (0.7 + aside)), my = Math.round(H * 0.17); for (let y = -3; y <= 3; y++) for (let x = -4; x <= 4; x++) if (x * x * 0.7 + y * y <= 9) set(mx + x, my + y + 2, P(x - y > 1 ? "#a98066" : "#dcb894")); }
       if (w.body) paintBody(set, w.body, w);
       return B;
     }
@@ -1194,13 +1288,14 @@
     }
 
     // ---- mountains
-    const pals = new Uint32Array(24 * 4);
+    const NC = 49;                               // most colours of one mountain, see shade()
+    const pals = new Uint32Array(NC * 4);
     function drawSpec(sp, g, r, xm, yb, haze, w, gone) {
       const hz = rgb(w.haze), mist = mixc(hz, rgb(w.g[0]), w.ground === "cloud" ? 0.75 : 0.18), ms = w.mist || 1, lit = haze * 0.5;
-      for (let l = 0; l < 4; l++) for (let k = 1; k < 24; k++) {
+      for (let l = 0; l < 4; l++) for (let k = 1; k < sp.pal.length; k++) {
         let c = sp.pal[k]; const glow = k === 17 || k === 18;
         c = mixc(c, hz, glow ? lit : haze);
-        pals[l * 24 + k] = pack(l ? mixc(c, mist, Math.min(0.92, l * 0.13 * ms * (0.6 + haze))) : c);
+        pals[l * NC + k] = pack(l ? mixc(c, mist, Math.min(0.92, l * 0.13 * ms * (0.6 + haze))) : c);
       }
       const x0 = Math.max(0, Math.floor(xm - g.ox * r)), x1 = Math.min(W, Math.ceil(xm + (g.w - g.ox) * r)), y0 = Math.max(0, Math.floor(yb - g.oy * r)), y1 = Math.min(H, Math.ceil(yb + (g.h - g.oy) * r));
       const ir = 1 / r, mh = g.size * r * 0.3, one = Math.abs(r - 1) < 0.004, gw = g.w;
@@ -1215,7 +1310,7 @@
           const q = g.d[so + sx];
           if (!q || gone && BAYER[(y >> 1 & 3) << 2 | x >> 1 & 3] < gone * 16) continue;
           const l = fl > 0 ? Math.min(3, l0 + (BAYER[(y & 3) << 2 | x & 3] < fr ? 1 : 0)) : 0;
-          F[o + x] = pals[l * 24 + q];
+          F[o + x] = pals[l * NC + q];
         }
       }
     }
@@ -1400,7 +1495,7 @@
 
     // ---- rivals
     let laidFor = "";
-    const layKey = () => world + index + "|" + (goal ? goal.frac + goal.label : "") + "|" + label;
+    const layKey = () => world + index + "|" + grounded + "|" + (goal ? goal.frac + goal.label : "") + "|" + label;
     function layoutRivals() {
       laidFor = layKey();
       const w = WORLDS[world], low = GROUNDY + 14, wide = t => { const g = glyphs(t); return g ? textW(g, 1) : t.length * 5; };
@@ -1408,25 +1503,38 @@
       const sp = specOf(index), g = mip(sp, 1);                                // the next summit with its flag and label
       if (!(goal && goal.frac >= 1)) {
         const x = Math.round(VX - K - sp.off * M) + g.px, y = HY + E0 - liftOf(w) - g.py + curveLift(w, VX - K);
-        boxes.push([x, y - 1, Math.max(50, label ? wide(label) + 8 : 0), 54, 90], [x, y + g.py / 2, sp.hw * M * 1.1, g.py, 48, 0]);   // and, if there is room, its face
+        boxes.push([x, y - 1, Math.max(50, label ? wide(label) * LK + 8 : 0), 54, 90], [x, y + g.py / 2, sp.hw * M * 1.1, g.py, 48, 0]);   // and, if there is room, its face
       }
       if (goal) {
         const p = goalAt(goal.frac), at = goal.frac >= 1, lw = wide(goal.label), h = lerp(11, 20, goal.frac);
         boxes.push([clamp(p.x + (at ? lw / 2 + 10 : 4), lw / 2 + 3, W - rulerW - lw / 2 - 4), HY - p.h - h / 2 - 2, lw + (at ? 24 : 8), h + 24, 70]);
       }
       const list = rivals.slice().sort((a, b) => Math.abs(a.rel) - Math.abs(b.rel) || (a.key < b.key ? -1 : 1));
-      const L = 26, Rr = W - rulerW - 30, B = Math.round(H * 0.86);
+      const L = 26, Rr = W - rulerW - 30, B = Math.round(H * 0.86), planeW = [34, 24, 18];
+      let row = 0, free = PX - 24;               // rivals who wait on the ground like me: on the runway behind me, the next rows further back on the field
       list.forEach(r => {
         const u = clamp(r.rel, -1, 1), tw = wide(r.tag);
+        r.parked = false;
+        if (grounded && Math.abs(u) < 0.02) {
+          let bw = Math.max(planeW[row], tw) + 4;
+          if (free - bw < 1) { row++; free = PX + 18; bw = Math.max(planeW[row] || 0, tw) + 4; }
+          if (row < 3) {
+            r.parked = true; r.size = row; r.top = [21, 18, 16][row]; r.tx = Math.min(free - bw / 2, PX - 6); r.ty = GROUNDY - [0, 28, 52][row];
+            free = r.tx - bw / 2; boxes.push([r.tx, r.ty - 5, bw, [30, 25, 22][row], 90]);
+            if (r.x == null) { r.x = r.tx; r.y = r.ty; }
+            return;
+          }
+        }
         r.size = u > 0.55 ? 2 : u > 0.12 ? 1 : 0;
-        const pw = [34, 24, 18][r.size], bw = Math.max(pw, tw) + 4, bh = [30, 25, 22][r.size], up = 5, T = r.top = [21, 18, 16][r.size];
+        const pw = planeW[r.size], bw = Math.max(pw, tw) + 4, bh = [30, 25, 22][r.size], up = 5, T = r.top = [21, 18, 16][r.size];
         const bx = u >= 0 ? PX + Math.pow(u, 0.8) * (Rr - PX) : PX + u * (PX - L), by = CRUISE - u * H * (u > 0 ? 0.3 : 0.18);
         let best = null, bc = 1e9;
         for (let k = 0; k < 17; k++) for (let j = -8; j <= 8; j++) {       // nearest free spot, keeping "ahead" and "behind" true
           const dy = (k & 1 ? -1 : 1) * ((k + 1) >> 1) * 11, x = clamp(bx + j * 14, Math.max(bw / 2 + 2, L), Math.min(Rr, W - rulerW - bw / 2 - 2)), y = clamp(by + dy, T, B);
           let cost = Math.abs(x - bx) * 0.9 + Math.abs(y - by) * 0.8;
-          if (u > 0.04 && x < PX + 4 || u < -0.04 && x > PX - 4) cost += 60;
-          if (r.tx != null) cost += (Math.abs(x - r.tx) + Math.abs(y - r.ty)) * 0.25 + ((x < PX) !== (r.tx < PX) ? 45 : 0);   // no needless moving about, least of all across my path
+          const wrong = X => u > 0.04 && X < PX + 4 || u < -0.04 && X > PX - 4;
+          if (wrong(x)) cost += 300;
+          if (r.tx != null) cost += (Math.abs(x - r.tx) + Math.abs(y - r.ty)) * 0.25 + ((x < PX) !== (r.tx < PX) && !wrong(r.tx) ? 45 : 0);   // no needless moving about, least of all across my path
           for (const b of boxes) { const ox = (b[2] + bw) / 2 - Math.abs(b[0] - x), oy = (b[3] + bh) / 2 - Math.abs(b[1] - (y - up)); if (ox > 0 && oy > 0) cost += b[4] + Math.min(ox, oy) * (b[5] == null ? 12 : b[5]); }
           if (cost < bc) { bc = cost; best = [x, y]; }
         }
@@ -1459,7 +1567,7 @@
     }
     function drawRivals(w) {
       rivals.forEach((r, k) => {
-        const R = reduced(), fr = R ? 0 : Math.floor((clock + k * 37) / 60) % 4, bob = R ? 0 : Math.round(Math.sin(clock / 400 + k * 1.7) * 1.2), q = r.spin == null ? 0 : r.spin;
+        const R = reduced(), fr = R ? 0 : Math.floor((clock + k * 37) / 60) % 4, bob = R || r.parked ? 0 : Math.round(Math.sin(clock / 400 + k * 1.7) * 1.2), q = r.spin == null ? 0 : r.spin;
         const rise = grounded ? 0 : Math.min(0, py - CRUISE) * (move ? 0.35 : goal && goal.t > 0.972 ? 0 : 0.35);   // they climb along a little
         const y = Math.max(Math.min(r.y, r.top), r.y + rise) + bob + Math.sin(q * Math.PI) * 26 + soy, x = r.x + sox; r.yy = y;
         blit(sprite("r" + r.color, r.pal, fr, w.gear || 0, r.size, w.stars > 50 ? 2 : 1), x, y, q * Math.PI * 4, r.away ? 0.4 : 0.88);
@@ -1506,14 +1614,14 @@
     }
     function drawCard() {
       if (!card) return;
-      const w = WORLDS[card.world], a = card.t, o = reduced() ? 1 : smooth(a / 180) * (1 - smooth((a - CARD + 200) / 200)), name = glyphs(w.name) || "", k = 2, tw = textW(name, k), bw = tw + 30, bh = 33;
+      const w = WORLDS[card.world], a = card.t, o = reduced() ? 1 : smooth(a / 180) * (1 - smooth((a - CARD + 200) / 200)), name = glyphs(w.name) || "", k = 2, tw = textW(name, k), sub = card.back ? "BACK TO" : w.kind === "earth" ? "NEW RANGE" : w.kind === "planet" ? "NEW WORLD" : w.kind === "space" ? "INTO SPACE" : "LEAVING EARTH", bw = Math.max(tw, textW(sub, LK)) + 30, bh = 24 + 9 * LK;
       if (o <= 0.02) return;
       const cy = Math.round(H * 0.8), hh = Math.max(2, Math.round(bh * o)), x = Math.round((W - rulerW) / 2 - bw / 2), y = cy - (hh >> 1);
       rectA(x + 4, y + 4, bw, hh, P("#050a14"), 0.6); rect(x, y, bw, hh, P(C.accent)); if (hh > 4) rect(x + 2, y + 2, bw - 4, hh - 4, P(C.panel));
       if (o > 0.95) {
-        const sub = card.back ? "BACK TO" : w.kind === "earth" ? "NEW RANGE" : w.kind === "planet" ? "NEW WORLD" : w.kind === "space" ? "INTO SPACE" : "LEAVING EARTH", mx = x + bw / 2;
-        text(sub, mx, y + 5, P(C.sun), 1, "center");
-        text(name, mx - 1, y + 14, P(C.pink), k, "center"); text(name, mx + 1, y + 14, P(C.accent), k, "center"); text(name, mx, y + 14, P(C.text), k, "center");
+        const mx = x + bw / 2, ny = y + 5 + 9 * LK;
+        text(sub, mx, y + 5, P(C.sun), LK, "center");
+        text(name, mx - 1, ny, P(C.pink), k, "center"); text(name, mx + 1, ny, P(C.accent), k, "center"); text(name, mx, ny, P(C.text), k, "center");
       }
     }
 
@@ -1590,7 +1698,15 @@
     }
     const sample = (a, p) => { const q = clamp(p, 0, 1) * N, k = Math.min(N - 1, Math.floor(q)); return lerp(a[k], a[k + 1], q - k); };
     const camE = (m, p) => lerp(E0, m.E1, Math.pow(Math.sin(Math.PI * clamp(p, 0, 1)), 1.4));
-    const restY = () => { const g = goal ? smooth((goal.t - 0.966) / 0.034) : 0; return lerp(CRUISE, g ? HY - H * GK[4][2] - 5 : CRUISE, g); };
+    function cruiseY(i, id) {                    // setCruise: above mountain i when I fly higher than it, below its summit when I fly lower
+      if (spare == null) return CRUISE;
+      const w = WORLDS[id], top = HY + E0 - liftOf(w) - hOf(i, id) * M + curveLift(w, VX - K);
+      return spare < 0 ? Math.max(CRUISE, top + 18) : Math.max(HIGH, Math.min(CRUISE, top - 24 - 34 * (1 - Math.exp(-spare / 1500))));
+    }
+    const restY = (i, id) => {                   // where the plane waits before mountain i: the one after the running flight, or the next one
+      if (i == null) { const f = move && move.kind === "fly"; i = f ? move.i + 1 : index; id = f ? move.next : world; }
+      const c = cruiseY(i, id), g = goal ? smooth((goal.t - 0.966) / 0.034) : 0; return lerp(c, g ? HY - H * GK[4][2] - 5 : c, g);
+    };
 
     function fly(o) {
       o = o || {};
@@ -1674,7 +1790,7 @@
       for (let k = 0; move && k < 50; k++) finish();
       const to = Math.max(0, Math.floor(Number(o.index) || 0)), next = o.world == null ? world : worldId(o.world), R = reduced(), solid = !WORLDS[next].float && WORLDS[next].kind !== "sky";
       const gap = index - to, k = clamp(gap, 2, 6);
-      move = { kind: "fall", to, next, change: next !== world, done: o.done, t: 0, dur: R ? 350 : FALL, reduced: R, c0: cam, y0: py, span: k, jump: gap !== k || next !== world, solid, swapped: false, y1: solid ? GROUNDY : restY(), i: -1 };
+      move = { kind: "fall", to, next, change: next !== world, done: o.done, t: 0, dur: R ? 350 : FALL, reduced: R, c0: cam, y0: py, span: k, jump: gap !== k || next !== world, solid, swapped: false, y1: solid ? GROUNDY : restY(to, next), i: -1 };
       if (!R) { shake = 0.7; puff(PX, py, 8); }
       guard(move);
     }
@@ -1755,8 +1871,8 @@
       drawSmoke();
       drawMe(w);
       if (label && !move && summit.i === index && !(goal && gt > 0.97)) {
-        const g = glyphs(label), lw = g ? textW(g, 1) : label.length * 5;
-        text(label, clamp(summit.x + 1, Math.max(lw / 2 + 3, PX + 24 + lw / 2), W - rulerW - lw / 2 - 4), clamp(summit.y - 10, LABEL_MIN, H - 12), P(C.text), 1, "center");
+        const g = glyphs(label), lw = g ? textW(g, LK) : label.length * 5 * LK;
+        text(label, clamp(summit.x + 1, Math.max(lw / 2 + 3, PX + 24 + lw / 2), W - rulerW - lw / 2 - 4), clamp(summit.y - 3 - 7 * LK, LABEL_MIN, H - 12), P(C.text), LK, "center", 1, true);
       }
       if (move && move.kind === "fly" && move.change && move.ct > 0 && move.ct < 1 && !R) { if (move.ct > 0.3) groundTex(move.next); drawCover(move); drawMe(w, 1); }            // the plane stays in view
       if (move && move.kind === "fall" && move.jump && !R) {                          // speed lines hide the jump back
@@ -1790,6 +1906,9 @@
     const scene = {
       step, reset, fly, finish, fallBack, setRivals, setGoal,
       setHeights(fn) { heightFn = typeof fn === "function" ? fn : null; },
+      // How many ft I am above (+) or below (-) the summit the plane waits for next: it then waits above or below it in the picture too.
+      // Call it right before fly(), for the mountain after that flight. null: always the same height (the race).
+      setCruise(ft) { spare = ft == null || !isFinite(ft) ? null : Number(ft); },
       setLabel(t) { label = t == null ? "" : String(t); },
       stop() { dead = true; if (raf && root.cancelAnimationFrame) root.cancelAnimationFrame(raf); raf = 0; if (!manual && root.document && root.document.removeEventListener) root.document.removeEventListener("visibilitychange", onHide); },
       get index() { return index; }, get world() { return world; }, get busy() { return !!move; },
@@ -1804,6 +1923,7 @@
         }
         return best;
       },
+      look: i => mip(specOf(i), 1),              // for tests: the picture of mountain i at full size
       overlap() {                                // for tests: pixels of my plane, as drawn last, on the rock and on the flag of the mountains around it
         const n = { rock: 0, flag: 0, faded: drawn.some(m => m.gone > 0) };
         blit(sprite("me", mine(), 0, 0, 0, 0), PX + sox, py + soy, pitch, 1, (X, Y) => drawn.forEach(m => {

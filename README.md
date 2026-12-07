@@ -7,9 +7,9 @@ Pixel-art study games for intro biology, chapters 1-10 and 12-17. Pick a chapter
 | **Gene Dive** | Type the answer, crack the key word letter by letter, or pick it. Missed questions come back. |
 | **Gene Atlas Expedition** | Pin the answer on a map of the chapter's key words. Rarer answers travel farther. |
 | **Codon Cracker** | Guess the hidden word from a clue, with colored letter feedback. |
-| **Summit Flight** | Fly a biplane over taller and taller mountains. Accurate answers climb 50-500 ft. |
+| **Summit Flight** | Every right answer flies a biplane past a mountain. Accurate answers climb 50-500 ft, and extra height saves you on a miss. |
 | **Head-to-Head** | Multiplayer quiz race. |
-| **Gene Dive Multiplayer** | Multiplayer race to the peak. |
+| **Gene Dive Multiplayer** | Multiplayer race to the peak. Every right answer flies past a mountain, and a miss drops you back. |
 
 There is also **Practice Exam 4** (chapters 14-17), with its own section in the menu:
 
@@ -19,6 +19,12 @@ There is also **Practice Exam 4** (chapters 14-17), with its own section in the 
 | **Exam Dive Multiplayer** | The same questions as a race to the peak. The host can also play them as a quick quiz. |
 
 The single-player games run entirely in the browser. Progress is saved in your own browser only.
+
+### The journey in Summit Flight
+
+Each question is one mountain, and the scenery changes on the way. Runs of up to 30 questions stay on Earth. Longer runs
+climb to the edge of space, then go on to the Moon (about mountain 18), Mars (about 25) and stranger worlds. Each new
+world in space repairs one engine patch. Use **Pick several** to get enough questions for the 40-peak space run.
 
 ## Multiplayer
 
@@ -55,6 +61,17 @@ When the page comes from `server.py`, the multiplayer games use that server inst
 
 On a recent Mac, if others can't connect, turn on your terminal app under
 System Settings > Privacy & Security > Local Network, then restart the server.
+
+### Summit Race
+
+The race in Gene Dive Multiplayer and Exam Dive Multiplayer. Typing the answer climbs 300 ft, the key word 200 ft and
+picking it 100 ft. The first to the peak wins. The host picks the peak:
+
+- **1,000, 1,500 or 2,500 ft** stay on Earth. A miss drops you back to the start.
+- **10,000 ft (space)** is the long one, with about 35 right answers or more. You leave Earth at 2,500 ft, then come the
+  Moon (4,000), Mars (6,000) and Titan (8,000). A miss only drops you back to the start of the world you are in.
+
+On one Wi-Fi, restart `server.py` after updating the game, or the space race won't be offered.
 
 ### How it fits together
 
