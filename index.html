@@ -50,7 +50,7 @@
   // Each data/chNN.js calls window.registerChapter({ num, title, source, questions, facts }).
   window.CHAPTERS = {};
   window.registerChapter = function (c) { if (c && typeof c.num === "number") window.CHAPTERS[c.num] = c; };
-  // data/examN.js calls window.registerExam({ num, title, covers, figures, questions }).
+  // data/exam4.js and data/lab2.js call window.registerExam({ num, title, ..., figures, questions }), see data/SCHEMA.md.
   window.EXAMS = {};
   window.registerExam = function (e) { e.questions.forEach(q => { if (q.fig) q.svg = e.figures[q.fig]; }); window.EXAMS[e.num] = e; };
   // ---- Mode contract -------------------------------------------------------
@@ -83,6 +83,7 @@
 <script src="data/ch16.js"></script>
 <script src="data/ch17.js"></script>
 <script src="data/exam4.js"></script>
+<script src="data/lab2.js"></script>
 <script src="chapters.js"></script>
 <script src="scenery.js"></script>
 <script src="modes/custom.js"></script>
@@ -234,7 +235,7 @@
     return `
         <section class="exam-box" aria-label="${esc(e.title)}">
           <h2 class="ch-title">${esc(e.title)}</h2>
-          <p class="lede">${e.questions.length} questions on Chapters ${MIX.ranges(e.covers)}. ${done ? `You have gotten ${done} of them right so far.` : "Answers match the exam's key."}</p>
+          <p class="lede">${e.questions.length} questions on ${esc(e.scope)}. ${done ? `You have gotten ${done} of them right so far.` : esc(e.note)}</p>
           <div class="cards">${modes.map(m => card(m)).join("")}</div>
         </section>`;
   }

@@ -103,7 +103,7 @@
 
   // Rules are written against ".mode-vs " and rewritten below so they apply under both mode cards
   // (".mode-vs" and ".mode-vsdive"), scoped to the shared inner wrapper .vs-wrap.
-  const WRAP = ":is(.mode-vs, .mode-vsdive, .mode-vsexam4) .vs-wrap";
+  const WRAP = ":is(.mode-vs, .mode-vsdive, .mode-vsexam4, .mode-vslab2) .vs-wrap";
   const CSS_SRC = `
   .mode-vs h2 { margin: 0 0 8px; font-family: var(--pixel, var(--mono)); font-weight: 400; font-size: 34px; letter-spacing: 2px; text-transform: uppercase; line-height: 1; }
   .mode-vs .vs-panel { background: var(--panel); border: var(--line, 2px) solid var(--accent); border-radius: 0; box-shadow: var(--shadow, 4px 4px 0 #050a14); padding: 20px; margin-bottom: 18px; }
@@ -468,7 +468,7 @@
   // Pick the questions to play. A mix of chapters is dealt evenly, so a long chapter doesn't crowd out a short one.
   function deal(data, game, count, shuffle) {
     const list = eligible(data, game), n = Math.min(count, MAX_QUESTIONS);
-    return data.nums ? MIX.spread(list, n, shuffle) : shuffle(list).slice(0, n);
+    return data.nums || data.exam ? MIX.spread(list, n, shuffle) : shuffle(list).slice(0, n);
   }
 
   function buildQuestions(data, count, shuffle, game) {
@@ -601,7 +601,7 @@
   }
 
   function makeMount(defaultGame, exam) {
-    const TITLE = exam ? "Exam Dive Multiplayer" : defaultGame === "race" ? "Gene Dive Multiplayer" : "Head-to-Head";
+    const TITLE = exam ? (exam === 2 ? "Lab Dive Multiplayer" : "Exam Dive Multiplayer") : defaultGame === "race" ? "Gene Dive Multiplayer" : "Head-to-Head";
     return function mount(el, api, opts) {
       const style = document.createElement("style");
       style.textContent = CSS;
@@ -736,7 +736,7 @@
       // "Chapter 9", "Chapters 9, 12", "Practice Exam 4" or "" from a room's state. Rebuilt from the numbers, never shown as sent.
       function chapterLabel(s, short) {
         const ex = typeof s.chapter === "number" ? 0 : MIX.examOf(s.chapterTitle);
-        if (ex) return esc(short ? "Exam " + ex : window.EXAMS[ex].title);
+        if (ex) return esc(short ? window.EXAMS[ex].short : window.EXAMS[ex].title);
         const nums = typeof s.chapter === "number" ? [s.chapter] : MIX.parse(s.chapterTitle);
         return !nums.length ? "" : esc(short ? "Ch " + MIX.ranges(nums) : MIX.label(nums));
       }
@@ -836,7 +836,7 @@
         if (!alive) return;
         setMusic(0);
         const blurb = exam
-          ? `Summit Race on ${window.EXAMS[exam].title}: type the answer (+300 ft), crack the key word (+200 ft), or pick from the exam's choices (+100 ft). A miss drops your plane back to the start (in the 10,000 ft space race, only to the start of the world you are in). First to the peak wins. You see everyone's progress live, but never what they type.`
+          ? `Summit Race on ${window.EXAMS[exam].title}: type the answer (+300 ft), crack the key word (+200 ft), or pick from exam-style choices (+100 ft). A miss drops your plane back to the start (in the 10,000 ft space race, only to the start of the world you are in). First to the peak wins. You see everyone's progress live, but never what they type.`
           : defaultGame === "race"
           ? "Summit Race: Gene Dive against classmates, plus a biplane race: every right answer flies past one more mountain. Each question is the same Gene Dive you know: recall it from memory (+300 ft), crack the key word in the letter lab (+200 ft), or pick from four (+100 ft). A miss drops your plane back to the start (in the 10,000 ft space race, only to the start of the world you are in). First to the peak wins. You see everyone's progress live, but never what they type."
           : "Everyone answers the same concept-check question at the same time. A right answer is worth 100 points plus up to 100 more for speed, and a streak adds a small bonus.";
@@ -1210,18 +1210,18 @@
         return `
           <div class="vs-row"><span class="vs-label">Game</span>${seg("game", GAMES, settings.game, g => GAME_NAME[g])}</div>
           <div class="vs-row"><span class="vs-label">Study</span>${seg("exam", [0].concat(Object.keys(window.EXAMS || {}).map(Number)), settings.exam, n => n ? window.EXAMS[n].title : "Chapters")}</div>
-          ${settings.exam ? `<div class="vs-row"><span class="vs-label"></span><span class="vs-chtitle">${esc(pool)} exam questions, Chapters ${esc(MIX.ranges(data.covers))}</span></div>` : `
+          ${settings.exam ? `<div class="vs-row"><span class="vs-label"></span><span class="vs-chtitle">${pool < data.questions.length ? `${esc(pool)} of ${data.questions.length}` : esc(pool)} exam questions, ${esc(data.scope)}</span></div>` : `
           <div class="vs-row"><span class="vs-label">${settings.several ? "Chapters" : "Chapter"}</span>${chapterChips()}</div>
           <div class="vs-row"><span class="vs-label"></span><span class="vs-seg"><button data-act="set" data-k="several" data-v="toggle" class="${settings.several ? "on" : ""}" aria-pressed="${settings.several}">Pick several</button><button data-act="set" data-k="several" data-v="all">All</button></span></div>
           <div class="vs-row"><span class="vs-label"></span><span class="vs-chtitle">${data.nums ? esc(data.title) : `Chapter ${esc(settings.chapters[0])}: ${esc(data.title)}`}</span></div>`}
           ${isRace ? `
           <div class="vs-row"><span class="vs-label">Peak</span>${seg("peak", peaksHere, settings.peak, peakName)}</div>
           ${peaksHere.includes(SPACE_PEAK) ? "" : '<p class="vs-muted">There is also a 10,000 ft space race. To get it, restart server.py on the host computer.</p>'}
-          <p class="vs-muted">Gene Dive on ${data.exam ? `all ${esc(pool)} questions of ${esc(data.title)}` : data.nums ? `${esc(pool)} questions mixed from these chapters` : `all ${esc(pool)} questions of this chapter`}, cycling until someone reaches the peak. Recall +300 ft, letter lab +200 ft, pick +100 ft, and one golden question climbs double. ${settings.peak === SPACE_PEAK
+          <p class="vs-muted">Gene Dive on ${data.exam ? `${pool < data.questions.length ? esc(pool) : "all " + esc(pool)} questions of ${esc(data.title)}` : data.nums ? `${esc(pool)} questions mixed from these chapters` : `all ${esc(pool)} questions of this chapter`}, cycling until someone reaches the peak. Recall +300 ft, letter lab +200 ft, pick +100 ft, and one golden question climbs double. ${settings.peak === SPACE_PEAK
             ? "You fly from Earth into space, then past the Moon and Mars to Titan. A miss drops you back to the start of the world you are in, never further. This is a long race: plan on about 35 right answers, or more if you use the clues."
             : "A miss drops you back to the start."}</p>`
           : `
-          <div class="vs-row"><span class="vs-label">Questions</span>${seg("count", counts, curCount, o => o === "all" ? `${pool < data.questions.length && data.nums ? "Max" : "All"} (${pool})` : o)}</div>
+          <div class="vs-row"><span class="vs-label">Questions</span>${seg("count", counts, curCount, o => o === "all" ? `${pool < data.questions.length ? "Max" : "All"} (${pool})` : o)}</div>
           <div class="vs-row"><span class="vs-label">Seconds each</span>${seg("secs", SECS[settings.game] || SECS.quiz, secsNow())}</div>`}
           ${(settings.game === "dive" || isRace) && left > 0 ? `<p class="vs-muted">${left} question${left === 1 ? "" : "s"} in ${data.nums ? "these chapters" : "this chapter"} can't be played as a dive and ${left === 1 ? "is" : "are"} left out.</p>` : ""}`;
       }
@@ -2752,5 +2752,13 @@
     tagline: "Race friends up the mountain on the practice exam, online or on the same Wi-Fi. First to the peak wins.",
     order: 2,
     mount: makeMount("race", 4)
+  });
+  window.registerMode({
+    id: "vslab2",
+    exam: 2,
+    name: "Lab Dive Multiplayer",
+    tagline: "Race friends up the mountain on the lab exam, online or on the same Wi-Fi. First to the peak wins.",
+    order: 2,
+    mount: makeMount("race", 2)
   });
 })();

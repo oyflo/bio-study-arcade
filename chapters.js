@@ -3,7 +3,7 @@
 // multiplayer rooms need no extra fields. Each copy also has:
 //   ch     its chapter number. Wrong choices and answer maps must stay within one chapter (see sameChapter).
 //   video  made unique per chapter (9003 = chapter 9, video 3); show videoLabel(q), not q.video.
-// Practice exams (data/examN.js) work the same way under a number no chapter uses: exam 4, question 26 -> 94026.
+// Exams (data/exam4.js, data/lab2.js) work the same way under a number no chapter uses: exam 4, question 26 -> 94026.
 (function () {
   const STEP = 1000, EXAM = 90;
   const all = () => Object.keys(window.CHAPTERS || {}).map(Number).sort((a, b) => a - b);
@@ -50,26 +50,26 @@
     const q = c && c.questions.find(x => x.id === qid % STEP);
     return q ? { ch, q } : null;
   }
-  // n questions spread evenly over the chapters of a mix, in random order.
+  // n questions spread evenly over the chapters of a mix, or the chapters or labs of an exam, in random order.
   function spread(questions, n, shuffle) {
     const by = new Map();
-    shuffle(questions).forEach(q => { if (!by.has(q.ch)) by.set(q.ch, []); by.get(q.ch).push(q); });
+    shuffle(questions).forEach(q => { const k = q.from || q.ch; if (!by.has(k)) by.set(k, []); by.get(k).push(q); });
     const piles = shuffle([...by.values()]), out = [];
     for (let i = 0; out.length < Math.min(n, questions.length); i++) piles.forEach(p => { if (i < p.length && out.length < n) out.push(p[i]); });
     return shuffle(out);
   }
-  // Exam n as one set of questions, and the exam number behind a title like "Practice Exam 4" (0 if none).
+  // Exam n as one set of questions, and the exam number behind its title (0 if none).
   function exam(n) {
     const e = window.EXAMS[n], ch = EXAM + n;
-    return { exam: n, ch, title: e.title, covers: e.covers, questions: e.questions.map(q => Object.assign({}, q, { id: ch * STEP + q.id, ch })) };
+    return { exam: n, ch, title: e.title, short: e.short, scope: e.scope, note: e.note, questions: e.questions.map(q => Object.assign({}, q, { id: ch * STEP + q.id, ch })) };
   }
   function examOf(title) {
-    const m = /^Practice Exam (\d)$/.exec(String(title));
-    return m && (window.EXAMS || {})[m[1]] ? Number(m[1]) : 0;
+    const all = window.EXAMS || {};
+    return Number(Object.keys(all).find(n => all[n].title === title)) || 0;
   }
   // The small tag over a question: "Video 3", "Ch 9 · Video 3" or "Exam 4 · Q26 · Ch 14".
   function tag(ch, q) {
-    if (ch > EXAM) return "Exam " + (ch - EXAM) + " · Q" + (q.id % STEP) + " · Ch " + q.from;
+    if (ch > EXAM) { const e = window.EXAMS[ch - EXAM]; return e.short + " · Q" + (q.id % STEP) + " · " + e.unit + " " + q.from; }
     return (ch ? "Ch " + ch + " · " : "") + "Video " + (q.video % STEP);
   }
   window.CHAPTER_MIX = {

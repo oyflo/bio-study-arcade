@@ -18,13 +18,14 @@
   };
   const MAX_GUESSES = 5;
   const REVIEW_GAP = 4;
+  const MEDIUM = 25;                    // questions in a medium dive
   let BEST_KEY = "ch17-custom-best";  // set per chapter in mount()
 
   function esc(s) {
     return String(s).replace(/[&<>"']/g, c => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" }[c]));
   }
   function norm(s) {
-    return String(s).toLowerCase().replace(/[′’']/g, "").replace(/[^a-z0-9 ]+/g, " ").replace(/\s+/g, " ").trim();
+    return String(s).toLowerCase().replace(/₂/g, "2").replace(/[′’']/g, "").replace(/[^a-z0-9 ]+/g, " ").replace(/\s+/g, " ").trim();
   }
   function lev(a, b) {
     const m = a.length, n = b.length;
@@ -241,22 +242,25 @@
       view = "start";
       const order = weakOrder();
       const best = loadBest();
+      const medium = exam && Q.length > 2 * MEDIUM;      // a shorter run for a long exam
+      const bests = ["full", "medium", "quick"].filter(k => best[k] != null).map(k => k + " " + best[k]);
       root.innerHTML = `
         <div class="gd-card">
-          <h2>${exam ? "Exam Dive" : "Gene Dive"}</h2>
-          <p class="gd-muted">${exam ? `Gene Dive on ${exam.title}: ${Q.length} questions covering Chapters ${MIX.ranges(exam.covers)}, with the exam's own choices and a grade at the end.` : `Work through the concept check${api.chapters.length > 1 ? "s" : ""} for ${api.chapterLabel}.`} Each question gives you three chances, and each one gives more help than the last.</p>
+          <h2>${exam ? examNames[examNum] : "Gene Dive"}</h2>
+          <p class="gd-muted">${exam ? `Gene Dive on ${exam.title}: ${Q.length} questions on ${exam.scope}, with exam-style choices and a grade at the end.` : `Work through the concept check${api.chapters.length > 1 ? "s" : ""} for ${api.chapterLabel}.`} Each question gives you three chances, and each one gives more help than the last.</p>
           <ol class="gd-steps">
             <li><b>1. Deep recall (+3):</b> type the answer from memory. Small typos are OK.</li>
             <li><b>2. Letter lab (+2):</b> stuck? Guess the key word from a clue. Green = right spot, yellow = in the word, gray = not in it.</li>
-            <li><b>3. Pick it (+1):</b> still stuck? Choose from ${exam ? "the exam's" : "four"} answers.</li>
+            <li><b>3. Pick it (+1):</b> still stuck? Choose from ${exam ? "the exam-style" : "four"} answers.</li>
           </ol>
           <p class="gd-muted gd-small">You always see the correct answer afterwards. Questions you miss, or only get with the choices, come back later in the run for a review. Your weakest questions come first. Today's <span class="gd-tag gem">golden</span> question is worth double.</p>
           ${order.weak ? `<p class="gd-small">You have <b>${order.weak}</b> weak question${order.weak > 1 ? "s" : ""} from earlier sessions. They come first.</p>` : ""}
           <div class="gd-row">
             <button class="gd-btn primary" data-n="${Q.length}">Full dive (all ${Q.length})</button>
+            ${medium ? `<button class="gd-btn" data-n="${MEDIUM}">Medium dive (${MEDIUM} mixed)</button>` : ""}
             <button class="gd-btn" data-n="8">Quick dive (8 weakest)</button>
           </div>
-          ${best.full != null || best.quick != null ? `<p class="gd-muted gd-small">Best: ${best.full != null ? "full " + best.full : ""}${best.full != null && best.quick != null ? " · " : ""}${best.quick != null ? "quick " + best.quick : ""}</p>` : ""}
+          ${bests.length ? `<p class="gd-muted gd-small">Best: ${bests.join(" · ")}</p>` : ""}
         </div>`;
       root.querySelectorAll("[data-n]").forEach(b => b.addEventListener("click", () => startRun(+b.dataset.n, order.list)));
       const first = root.querySelector(".gd-btn.primary");
@@ -264,9 +268,10 @@
     }
 
     function startRun(n, list) {
-      const picked = list.slice(0, n);
+      const mixed = n === MEDIUM;      // weakest first within each lab or chapter, spread evenly over them
+      const picked = mixed && n < Q.length ? MIX.spread(list, n, l => l) : list.slice(0, n);
       run = {
-        kind: n >= Q.length ? "full" : "quick",
+        kind: n >= Q.length ? "full" : mixed ? "medium" : "quick",
         queue: picked.map(q => ({ q, review: false })),
         firstCount: picked.length,
         maxScore: picked.reduce((s, q) => s + PTS.recall * (q.id === gemId ? 2 : 1), 0),
@@ -601,13 +606,22 @@
     order: 1,
     mount
   });
+  const examNames = { 2: "Lab Dive", 4: "Exam Dive" };
   window.registerMode({
     id: "exam4",
     exam: 4,
-    name: "Exam Dive",
+    name: examNames[4],
     tagline: "Gene Dive on the practice exam. Recall it, crack the key word, or pick from the exam's choices, then see your grade.",
     order: 1,
     mount: (el, api, opts) => mount(el, api, opts, 4)
+  });
+  window.registerMode({
+    id: "lab2",
+    exam: 2,
+    name: examNames[2],
+    tagline: "Gene Dive on the lab exam: respiration, photosynthesis, cell division and genetics, with pictures to identify and a grade at the end.",
+    order: 1,
+    mount: (el, api, opts) => mount(el, api, opts, 2)
   });
 
   // Shared with the multiplayer Gene Dive (modes/vs.js): same grading as the solo game.

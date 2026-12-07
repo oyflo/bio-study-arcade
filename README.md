@@ -11,6 +11,8 @@ Pixel-art study games for intro biology, chapters 1-10 and 12-17. Pick a chapter
 | **Head-to-Head** | Multiplayer quiz race. |
 | **Gene Dive Multiplayer** | Multiplayer race to the peak. Every right answer flies past a mountain, and a miss drops you back. |
 
+**Lab Exam Part 2** (labs 9-12) has the same two games, **Lab Dive** and **Lab Dive Multiplayer**, with pictures to identify.
+
 There is also **Practice Exam 4** (chapters 14-17), with its own section in the menu:
 
 | Game | How it plays |

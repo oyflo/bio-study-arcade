@@ -4,7 +4,10 @@
 window.registerExam({
   num: 4,
   title: "Practice Exam 4",
-  covers: [14, 15, 16, 17],
+  short: "Exam 4",
+  unit: "Ch",
+  scope: "Chapters 14-17",
+  note: "Answers match the exam's key.",
   figures: {
     pedigree: `<svg viewBox="0 0 460 232" role="img" aria-label="Pedigree. Generation one: father I-1, unshaded, ww, and mother I-2, shaded, Ww. Their children: II-2, II-3 and II-4 are shaded; II-6, II-7 and II-8 are not. II-4 and his unshaded wife II-5 have three children; one is shaded." font-family="ui-monospace, Menlo, monospace" font-size="14" fill="none" stroke="currentColor" stroke-width="2">
       <path d="M152 32H268M210 32V78M60 78H400M60 78V100M120 78V100M180 78V100M300 78V100M350 78V100M400 78V100M191 111H229M210 111V164M150 164H270M150 164V184M210 164V184M270 164V184"/>

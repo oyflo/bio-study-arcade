@@ -27,12 +27,13 @@ Question object:
 
 # Practice exams
 
-data/examN.js makes one call: window.registerExam({ num, title, covers: [chapters], figures, questions }).
-The title must be "Practice Exam N"; multiplayer rooms find the exam by it.
+data/exam4.js and data/lab2.js each make one call: window.registerExam({ num, title, short, unit, scope, note, figures, questions }).
+num is 1-9 and unique. Multiplayer rooms find an exam by its exact title. short is for small tags ("Exam 4"), unit and the question's
+`from` make "Ch 14" or "Lab 9", scope is "Chapters 14-17", note is one line for the menu.
 
 Exam questions use id (the exam's question number), q, a, word, clue, keywords and reject as above, plus:
 
-  from      the chapter the question is about
+  from      the chapter or lab the question is about
   right     the correct choice, as one of the exam's options
   wrong     the exam's other options (1–5). Options are shuffled, so they must not refer to each other by letter
   ask       OPTIONAL multiple-choice wording, when the exam's question only works with its options
