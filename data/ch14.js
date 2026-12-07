@@ -1,16 +1,16 @@
-// Chapter 14 concept check — answers taken from the lecture transcript (Video 5) and the lecture slides.
+// Chapter 14 concept check — answers taken only from the lecture transcripts (videos 1-5).
 window.registerChapter({
   "num": 14,
   "title": "Mendel and the Gene Idea",
-  "source": "Answers from the Chapter 14 lecture transcript (human genetic disorders) and, for everything else, the Chapter 14 lecture slides.",
+  "source": "Answers from the Chapter 14 lecture transcripts (all five videos).",
   "questions": [
     {
       "id": 1,
       "video": 1,
       "q": "What is the difference between phenotype and genotype?",
-      "a": "Phenotype is the physical appearance (like purple flowers); genotype is the genetic makeup (the alleles, like PP or Pp).",
+      "a": "Phenotype is how the organism looks (like purple flowers); genotype is the genes it has (like PP or Pp).",
       "word": "GENOTYPE",
-      "clue": "An organism's genetic makeup (like Pp) is its ___",
+      "clue": "The genes an organism has (like Pp) are its ___",
       "keywords": [
         "appear|physical|look|trait",
         "gene|allele|dna|pp"
@@ -23,7 +23,7 @@ window.registerChapter({
       "id": 2,
       "video": 1,
       "q": "What is the difference between recessive and dominant?",
-      "a": "When the two alleles differ, the dominant one decides how the organism looks; the recessive one has no noticeable effect.",
+      "a": "With two different alleles, the dominant one decides how the organism looks; the recessive one has no noticeable effect.",
       "word": "RECESSIVE",
       "clue": "The allele with no noticeable effect in a heterozygote is ___",
       "keywords": [
@@ -36,9 +36,9 @@ window.registerChapter({
       "id": 3,
       "video": 1,
       "q": "What is the difference between homozygous and heterozygous?",
-      "a": "Homozygous means two identical alleles (PP or pp); heterozygous means two different alleles (Pp).",
-      "word": "IDENTICAL",
-      "clue": "Homozygous means having two ___ alleles",
+      "a": "Homozygous means two copies of the same version of a gene (PP or pp); heterozygous means two different versions (Pp).",
+      "word": "SAME",
+      "clue": "Homozygous: two copies of the ___ version of a gene",
       "keywords": [
         "identical|same|alike",
         "different|differ"
@@ -48,31 +48,35 @@ window.registerChapter({
       "id": 4,
       "video": 1,
       "q": "What are genes?",
-      "a": "What Mendel called \"heritable factors,\" passed from parents to offspring. Each gene sits at a specific spot (locus) on a chromosome.",
-      "word": "FACTOR",
-      "clue": "Mendel called a gene a heritable ___",
+      "a": "Sections of DNA on a chromosome that code for a protein.",
+      "word": "PROTEIN",
+      "clue": "A gene is a section of DNA that codes for a ___",
       "keywords": [
-        "herit|inherit|factor|locus|chromosome"
+        "dna|chromosome",
+        "protein|code|coding|instruction|trait"
+      ],
+      "notWith": [
+        6
       ]
     },
     {
       "id": 5,
       "video": 1,
       "q": "What are alleles?",
-      "a": "Alternative versions of a gene, like the purple and white versions of the flower-color gene.",
+      "a": "Different versions of a gene, like the purple and white versions of the flower-color gene.",
       "word": "VERSIONS",
-      "clue": "Alleles are alternative ___ of a gene",
+      "clue": "Alleles are different ___ of a gene",
       "keywords": [
-        "version|form|variant|alternat|type"
+        "version|form|variant|alternat|type|variation"
       ]
     },
     {
       "id": 6,
       "video": 1,
       "q": "What is a genome?",
-      "a": "All of the DNA found inside a cell (from the Chapter 12 lecture).",
+      "a": "All of the DNA in an organism.",
       "word": "DNA",
-      "clue": "A genome is all of the ___ in a cell",
+      "clue": "A genome is all of the ___ in an organism",
       "keywords": [
         "all|whole|entire|complete|every",
         "gene|dna|genetic|chromosome"
@@ -98,7 +102,7 @@ window.registerChapter({
       "id": 8,
       "video": 1,
       "q": "How does the Law of Segregation relate to meiosis?",
-      "a": "In meiosis the homologous chromosomes go to different gametes, so the two alleles they carry end up apart.",
+      "a": "The two alleles sit on two homologous chromosomes. Those separate in meiosis I, so each gamete gets only one allele.",
       "word": "HOMOLOGOUS",
       "clue": "Alleles separate when ___ chromosomes split up in meiosis",
       "keywords": [
@@ -116,9 +120,9 @@ window.registerChapter({
       "id": 9,
       "video": 1,
       "q": "Does the phenotype always tell you the genotype?",
-      "a": "No. A dominant-looking individual could be PP or Pp; a testcross with a pp individual tells you which.",
+      "a": "No. A dominant phenotype could be homozygous dominant (PP) or heterozygous (Pp). Only a recessive phenotype tells you the genotype (pp).",
       "word": "TESTCROSS",
-      "clue": "Breeding with a pp individual to find an unknown genotype is a ___",
+      "clue": "To find the genotype behind a dominant phenotype, cross it with a recessive one: a ___",
       "keywords": [
         "no|not|doesn|isnt|cant|never"
       ],
@@ -128,18 +132,19 @@ window.registerChapter({
       "id": 10,
       "video": 2,
       "q": "Under what conditions will two genes follow the law of independent assortment?",
-      "a": "When the alleles of the two genes go into gametes independently, not passed on together as a package. A dihybrid cross then gives about a 9:3:3:1 ratio.",
-      "word": "PACKAGE",
-      "clue": "Independently assorting genes are not inherited as a ___",
+      "a": "When the two genes are on different chromosomes. Genes on the same chromosome are physically linked, so they are inherited together.",
+      "word": "CHROMOSOMES",
+      "clue": "Two genes assort independently when they are on different ___",
       "keywords": [
-        "independ|package|9:3:3:1|separate|different chromosome|unlinked|not linked"
-      ]
+        "different chromosome|separate chromosome|two chromosome|2 chromosome|own chromosome|different homolog|not on the same|not the same chromosome|unlinked|not linked|arent linked|not physically linked|far apart"
+      ],
+      "reject": "^(?!.*\\b(not|arent|isnt|different|separate)\\b).*\\bsame chromosome"
     },
     {
       "id": 11,
       "video": 3,
       "q": "What is incomplete dominance?",
-      "a": "The heterozygote looks in between the two parents, like red × white flowers giving pink.",
+      "a": "A blending effect: the heterozygote looks like a mix of the two parents, like red × white flowers giving pink.",
       "word": "PINK",
       "clue": "Incomplete dominance: red × white gives ___ flowers",
       "keywords": [
@@ -150,9 +155,9 @@ window.registerChapter({
       "id": 12,
       "video": 3,
       "q": "What is codominance?",
-      "a": "Both alleles show up in the heterozygote in separate, distinguishable ways, like AB blood type.",
+      "a": "Both alleles show up side by side, without blending or covering each other, like type AB blood.",
       "word": "BOTH",
-      "clue": "In codominance, ___ alleles show up in the heterozygote",
+      "clue": "In codominance, ___ alleles show up side by side",
       "keywords": [
         "both|two|ab"
       ]
@@ -161,23 +166,26 @@ window.registerChapter({
       "id": 13,
       "video": 3,
       "q": "What is epistasis?",
-      "a": "A gene at one locus changes how a gene at another locus is expressed, like the Labrador gene that decides if coat pigment gets deposited.",
-      "word": "LOCUS",
-      "clue": "Epistasis: one gene affects a gene at a second ___",
+      "a": "More than one gene controls a single phenotype. In Labradors, one gene sets the fur color and another decides if the pigment is deposited.",
+      "word": "PHENOTYPE",
+      "clue": "Epistasis: more than one gene controls a single ___",
       "keywords": [
         "gene|locus|loci",
-        "another|other|second|different"
+        "more than one|two|2|another|other|second|multiple|several|different"
+      ],
+      "notWith": [
+        1
       ]
     },
     {
       "id": 14,
       "video": 3,
       "q": "What other situations did we discuss that do not follow Mendel's patterns of inheritance?",
-      "a": "Multiple alleles (ABO blood), pleiotropy (one gene, many effects), polygenic inheritance (many genes, one trait like skin color), and the environment changing the phenotype.",
+      "a": "Pleiotropy (one gene, many phenotypes, like sickle cell), polygenic inheritance (several genes add up, like skin tone), and the environment (hydrangea color depends on the soil).",
       "word": "PLEIOTROPY",
-      "clue": "One gene affecting many traits is called ___",
+      "clue": "One gene causing many phenotypes is called ___",
       "keywords": [
-        "pleiotrop|polygenic|multiple allele|environment|nurture"
+        "pleiotrop|polygenic|environment|soil|many genes|several genes|multiple genes"
       ],
       "notWith": [
         11,
@@ -189,7 +197,7 @@ window.registerChapter({
       "id": 15,
       "video": 4,
       "q": "What is the genotype of an individual \"affected\" by a recessively expressed phenotype?",
-      "a": "Homozygous recessive, like aa.",
+      "a": "Homozygous recessive, like aa. It takes two recessive alleles to show a recessive phenotype.",
       "word": "HOMOZYGOUS",
       "clue": "Someone showing a recessive trait is ___ recessive (aa)",
       "keywords": [
@@ -202,12 +210,13 @@ window.registerChapter({
     {
       "id": 16,
       "video": 4,
-      "q": "In a pedigree of a dominantly expressed trait, what are the genotypes of the shaded (affected) and unshaded individuals?",
-      "a": "Shaded people have at least one dominant allele (AA or Aa); unshaded people are aa. An affected parent with an unaffected child must be Aa.",
-      "word": "DOMINANT",
-      "clue": "Shaded individuals carry at least one ___ allele",
+      "q": "In a pedigree for a dominant trait, dad and daughter #1 are shaded. Mom, the son and daughter #2 are not. What are the five genotypes?",
+      "a": "Dad and daughter #1 are Aa. Mom, the son and daughter #2 are aa. Dad must carry an “a” because two of his children are unaffected.",
+      "word": "RECESSIVE",
+      "clue": "Dad must carry one ___ allele, because two of his children are unaffected",
       "keywords": [
-        "aa"
+        "aa|dd|heterozyg",
+        "mom|mother|dad|father|shaded|affected|daughter|son|hetero"
       ],
       "notWith": [
         15
@@ -217,18 +226,18 @@ window.registerChapter({
       "id": 17,
       "video": 5,
       "q": "What is a carrier?",
-      "a": "A heterozygous person with one copy of a recessive disease allele who doesn't show the disease but can pass it on.",
+      "a": "A heterozygote: someone with one copy of a recessive disease allele. They don't show the disease but can pass it on.",
       "word": "CARRIER",
       "clue": "A heterozygous person who can pass on a recessive disorder is a ___",
       "keywords": [
-        "heterozyg|one copy|aa|one allele"
+        "heterozyg|one copy|aa|one allele|one recessive|single copy|1 copy"
       ]
     },
     {
       "id": 18,
       "video": 5,
       "q": "What is the difference between a dominant disease and a recessive disease?",
-      "a": "A recessive disease shows up only with two copies of the allele (aa); a dominant disease shows up with just one copy (like dwarfism or Huntington's).",
+      "a": "A recessive disease shows up only with two copies of the allele (aa). A dominant disease shows up with just one copy.",
       "word": "ONE",
       "clue": "A dominant disease needs only ___ copy of the allele",
       "keywords": [
@@ -245,7 +254,7 @@ window.registerChapter({
       "id": 19,
       "video": 5,
       "q": "Is a dominant or a recessive disease more likely to be lethal and still exist in a population, and why?",
-      "a": "Recessive. Carriers don't get sick, so they pass the allele on unnoticed; a lethal dominant allele harms everyone who has it, so it stays rare (unless it strikes late, like Huntington's).",
+      "a": "Recessive. Carriers don't show the disease, so they pass the allele on, often without knowing. A lethal dominant allele affects everyone who has it, so it tends to die out.",
       "word": "RECESSIVE",
       "clue": "A lethal disease that stays in a population is more likely ___",
       "keywords": [
@@ -256,13 +265,15 @@ window.registerChapter({
     }
   ],
   "facts": [
-    "Mendel found about a 3:1 ratio of purple to white flowers in the F2 generation (705 purple, 224 white).",
-    "A testcross breeds an unknown dominant-looking individual with a homozygous recessive one; any recessive offspring means the parent is heterozygous.",
-    "The ABO blood group has three alleles: IA, IB and i.",
-    "Two carrier parents (Aa × Aa) give a 3:1 ratio of normal to albino offspring, and half the offspring are carriers.",
-    "Humans have too few children to show Mendelian ratios reliably, like flipping a coin only twice.",
-    "People with sickle-cell trait (heterozygotes) are less affected by malaria.",
-    "Cystic fibrosis is the most common lethal genetic disease in the United States.",
-    "Huntington's disease is dominant but shows no symptoms until about age 35 to 40."
+    "Mendel's true-breeding parents gave F1 hybrids that looked like one parent, then a 3:1 ratio in the F2.",
+    "Punnett squares track random fertilization: every possible combination of egg and sperm.",
+    "Testcross results: all dominant offspring means the parent is homozygous dominant; a 50/50 split means it is heterozygous.",
+    "A dihybrid cross of two independent traits gives a 9:3:3:1 ratio.",
+    "Incomplete dominance gives a 1:2:1 ratio in the second generation, with half the offspring blended.",
+    "The blood type gene has three alleles: A, B, and O, which makes no marker at all.",
+    "Labrador fur color (epistasis) gives a 9:3:4 ratio.",
+    "Human skin tone is controlled by three genes that add up, so two heterozygous parents can have children of many shades.",
+    "In a pedigree, squares are males, circles are females, and shaded shapes are affected.",
+    "Two carriers of albinism (Aa × Aa) have a 1 in 4 chance of an albino child; half of their children are expected to be carriers."
   ]
 });

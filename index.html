@@ -50,13 +50,17 @@
   // Each data/chNN.js calls window.registerChapter({ num, title, source, questions, facts }).
   window.CHAPTERS = {};
   window.registerChapter = function (c) { if (c && typeof c.num === "number") window.CHAPTERS[c.num] = c; };
+  // data/examN.js calls window.registerExam({ num, title, covers, figures, questions }).
+  window.EXAMS = {};
+  window.registerExam = function (e) { e.questions.forEach(q => { if (q.fig) q.svg = e.figures[q.fig]; }); window.EXAMS[e.num] = e; };
   // ---- Mode contract -------------------------------------------------------
   // Each file in modes/ calls window.registerMode({ id, name, tagline, inspiredBy, order, mount(el, api, opts) }).
   // mount() renders into `el` and may return a cleanup function (called when leaving the mode). The multiplayer
   // modes also take opts.joinCode (from a #join-ABCDEF link) and hang two extras on their cleanup function:
   // cleanup.confirmLeave(button) -> false to ask for a second click, cleanup.join(code) -> true if handled.
+  // A mode with `exam: 4` plays that practice exam instead of the picked chapters, and gets its own menu section.
   // Several chapters can be picked at once: api.data is then a mix built by chapters.js (read its header).
-  // api = { data (current chapter or mix), chapters (numbers), chapter (its number, or "9+12" for a mix), chapterLabel, record(qid, correct, chapterNum?), stats(), home(), shuffle(arr) }
+  // api = { data (current chapter or mix), chapters (numbers), chapter (its number, or "9+12" for a mix), chapterLabel, record(qid, correct, chapterNum?), stats(chapterNum?), home(), shuffle(arr) }
   window.MODES = [];
   window.registerMode = function (m) { window.MODES.push(m); };
 </script>
@@ -78,6 +82,7 @@
 <script src="data/ch15.js"></script>
 <script src="data/ch16.js"></script>
 <script src="data/ch17.js"></script>
+<script src="data/exam4.js"></script>
 <script src="chapters.js"></script>
 <script src="modes/custom.js"></script>
 <script src="modes/farflung.js"></script>
@@ -178,7 +183,8 @@
       if (correct) r.right++; else r.wrong++;
       p[qid] = r; saveAll(all); renderMastery();
     },
-    stats() {
+    stats(n) {                                                 // n: one chapter or exam instead of the picked ones
+      if (n) { const p = chapterStats(n), out = {}; Object.keys(p).forEach(id => { out[n * MIX.STEP + Number(id)] = p[id]; }); return out; }
       if (picked.length === 1) return chapterStats(picked[0]);
       const all = loadAll(), out = {};
       picked.forEach(n => Object.keys(all[n] || {}).forEach(id => { out[n * MIX.STEP + Number(id)] = all[n][id]; }));
@@ -213,6 +219,25 @@
     }).join("")}</nav>`;
   }
 
+  function card(m, featured) {
+    return `
+            <button class="card ${featured ? "featured" : ""}" data-id="${m.id}">
+              ${featured ? '<span class="badge">Start here</span>' : ""}
+              <span class="card-name">${esc(m.name)}</span>
+              <span class="card-tag">${esc(m.tagline || "")}</span>
+              ${m.inspiredBy ? `<span class="card-insp">Inspired by ${esc(m.inspiredBy)}</span>` : ""}
+            </button>`;
+  }
+  function examSection(n, modes) {
+    const e = MIX.exam(n), p = chapterStats(e.ch), done = window.EXAMS[n].questions.filter(q => p[q.id] && p[q.id].right > 0).length;
+    return `
+        <section class="exam-box" aria-label="${esc(e.title)}">
+          <h2 class="ch-title">${esc(e.title)}</h2>
+          <p class="lede">${e.questions.length} questions on Chapters ${MIX.ranges(e.covers)}. ${done ? `You have gotten ${done} of them right so far.` : "Answers match the exam's key."}</p>
+          <div class="cards">${modes.map(m => card(m)).join("")}</div>
+        </section>`;
+  }
+
   function showMenu() {
     teardown();
     homeBtn.textContent = HOME_LABEL;
@@ -222,9 +247,11 @@
     renderMastery();
     const c = data, name = MIX.label(picked);
     if (!c) { app.innerHTML = `<p class="error">No chapters loaded.</p>`; return; }
-    const modes = window.MODES.slice().sort((a, b) => (a.order || 99) - (b.order || 99));
+    const sorted = window.MODES.slice().sort((a, b) => (a.order || 99) - (b.order || 99));
+    const modes = sorted.filter(m => !m.exam);
     app.innerHTML = `
       <section class="menu">
+        ${Object.keys(window.EXAMS).map(Number).map(n => examSection(n, sorted.filter(m => m.exam === n))).join("")}
         <div class="pick-row">
           <p class="pick-label">${several ? "Chapters" : "Chapter"}</p>
           <button class="ghost pick-btn ${several ? "on" : ""}" id="severalBtn" aria-pressed="${several}">Pick several</button>
@@ -234,13 +261,7 @@
         <h2 class="ch-title">${picked.length > 1 ? esc(name) : `${esc(name)}: ${esc(c.title)}`}</h2>
         <p class="lede">${c.questions.length} concept-check questions. ${esc(c.source || "")}</p>
         <div class="cards">
-          ${modes.map((m, i) => `
-            <button class="card ${i === 0 ? "featured" : ""}" data-id="${m.id}">
-              ${i === 0 ? '<span class="badge">Start here</span>' : ""}
-              <span class="card-name">${esc(m.name)}</span>
-              <span class="card-tag">${esc(m.tagline || "")}</span>
-              ${m.inspiredBy ? `<span class="card-insp">Inspired by ${esc(m.inspiredBy)}</span>` : ""}
-            </button>`).join("")}
+          ${modes.map((m, i) => card(m, i === 0)).join("")}
         </div>
         <button class="ghost small" id="resetBtn">Reset ${esc(name)} progress</button>
       </section>`;

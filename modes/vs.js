@@ -5,7 +5,7 @@
 // One shared client registers two mode cards (see PROTOCOL.md): "vs" starts on the quick quiz,
 // "vsdive" starts on Summit Race (single-player Gene Dive per question, every solve climbs a plane
 // toward the peak, opponents' screens are shown live without their text). The host can switch the
-// game type and chapter in the lobby and again on the results screen. The older synchronized "dive"
+// game type and chapter (or a practice exam, data/examN.js) in the lobby and again on the results screen. The older synchronized "dive"
 // game is still understood if a server runs one, but is no longer offered.
 (function () {
   const MIX = window.CHAPTER_MIX;   // chapters.js: several chapters at once
@@ -28,6 +28,7 @@
   const GAME_NAME = { quiz: "Quick quiz", dive: "Gene Dive", race: "Summit Race" };
   const SECS = { quiz: [10, 15, 20, 30], dive: [30, 45, 60, 90] };
   const SECS_DEFAULT = { quiz: 15, dive: 60 };
+  const EXAM_SECS = 30;                           // exam questions take longer to read
   const STEP_NAME = { 1: "Recall", 2: "Letters", 3: "Pick", 0: "Gave up" };
   // Summit Race (PROTOCOL.md v2 + v3). Same rules and wording as solo Gene Dive (modes/custom.js).
   const PEAKS = [1000, 1500, 2500];
@@ -105,7 +106,7 @@
 
   // Rules are written against ".mode-vs " and rewritten below so they apply under both mode cards
   // (".mode-vs" and ".mode-vsdive"), scoped to the shared inner wrapper .vs-wrap.
-  const WRAP = ":is(.mode-vs, .mode-vsdive) .vs-wrap";
+  const WRAP = ":is(.mode-vs, .mode-vsdive, .mode-vsexam4) .vs-wrap";
   const CSS_SRC = `
   .mode-vs h2 { margin: 0 0 8px; font-family: var(--pixel, var(--mono)); font-weight: 400; font-size: 34px; letter-spacing: 2px; text-transform: uppercase; line-height: 1; }
   .mode-vs .vs-panel { background: var(--panel); border: var(--line, 2px) solid var(--accent); border-radius: 0; box-shadow: var(--shadow, 4px 4px 0 #050a14); padding: 20px; margin-bottom: 18px; }
@@ -452,8 +453,8 @@
       const pool = shuffle(all.filter(o => o.id !== q.id && MIX.sameChapter(q, o) && norm(o.a) !== norm(q.a) && !tooAlike(q, o)));
       const wrong = [];
       for (const o of pool) { if (wrong.length < 3 && !wrong.some(w => norm(w) === norm(o.a))) wrong.push(o.a); }
-      const choices = shuffle([q.a].concat(wrong));
-      const out = { qid: q.id, q: q.q, a: q.a, choices, correct: choices.indexOf(q.a) };
+      const choices = shuffle([MIX.right(q)].concat(q.wrong || wrong));
+      const out = { qid: q.id, q: q.ask || q.q, a: q.a, choices, correct: choices.indexOf(MIX.right(q)) };
       if (game === "dive") Object.assign(out, diveFields(q));
       return out;
     });
@@ -481,8 +482,8 @@
       sameVid.slice(0, 2).concat(others, sameVid.slice(2)).forEach(x => {
         if (distract.length < 3 && !seen.has(x.a)) { seen.add(x.a); distract.push(x.a); }
       });
-      const choices = shuffle([q.a].concat(distract));
-      return Object.assign({ qid: q.id, q: q.q, a: q.a, choices, correct: choices.indexOf(q.a) }, diveFields(q));
+      const choices = shuffle([MIX.right(q)].concat(q.wrong || distract));
+      return Object.assign({ qid: q.id, q: q.q, a: q.a, choices, correct: choices.indexOf(MIX.right(q)) }, diveFields(q));
     });
   }
 
@@ -574,8 +575,8 @@
     return out;
   }
 
-  function makeMount(defaultGame) {
-    const TITLE = defaultGame === "race" ? "Gene Dive Multiplayer" : "Head-to-Head";
+  function makeMount(defaultGame, exam) {
+    const TITLE = exam ? "Exam Dive Multiplayer" : defaultGame === "race" ? "Gene Dive Multiplayer" : "Head-to-Head";
     return function mount(el, api, opts) {
       const style = document.createElement("style");
       style.textContent = CSS;
@@ -603,7 +604,7 @@
       let sent = null;             // { step, text } the answer this player gave to it
       let prevStatus = "";
       // Host's choices for the next game. count is a number or "all".
-      const settings = { game: GAMES.includes(defaultGame) ? defaultGame : "quiz", chapters: api.chapters.slice(), latest: api.chapters[0], several: api.chapters.length > 1, count: 10, secsBy: { quiz: SECS_DEFAULT.quiz, dive: SECS_DEFAULT.dive }, peak: PEAK_DEFAULT };
+      const settings = { game: GAMES.includes(defaultGame) ? defaultGame : "quiz", exam: exam || 0, chapters: api.chapters.slice(), latest: api.chapters[0], several: api.chapters.length > 1, count: 10, secsBy: { quiz: exam ? EXAM_SECS : SECS_DEFAULT.quiz, dive: SECS_DEFAULT.dive }, peak: PEAK_DEFAULT };
       let lanUrl = "";
       let inFlight = null;         // AbortController of the poll in flight
       let entering = false;        // create/join request in flight
@@ -691,18 +692,20 @@
       // ---- settings helpers ----------------------------------------------------
       let built = { key: "", data: null };      // the last mix built
       function chapterData() {
-        const key = settings.chapters.join();
-        if (built.key !== key) built = { key, data: MIX.build(settings.chapters) || api.data };
+        const key = settings.exam ? "exam" + settings.exam : settings.chapters.join();
+        if (built.key !== key) built = { key, data: settings.exam ? MIX.exam(settings.exam) : MIX.build(settings.chapters) || api.data };
         return built.data;
       }
       // What the room is told. A mix has no single number: its title says which chapters, and its question ids
-      // carry their chapter (chapters.js).
+      // carry their chapter (chapters.js). An exam works the same way.
       function chapterBody() {
-        const one = settings.chapters.length === 1;
+        const one = !settings.exam && settings.chapters.length === 1;
         return { chapter: one ? settings.chapters[0] : null, chapterTitle: String(chapterData().title || "").slice(0, 80) };
       }
-      // "Chapter 9", "Chapters 9, 12" or "" from a room's state. Rebuilt from the numbers, never shown as sent.
+      // "Chapter 9", "Chapters 9, 12", "Practice Exam 4" or "" from a room's state. Rebuilt from the numbers, never shown as sent.
       function chapterLabel(s, short) {
+        const ex = typeof s.chapter === "number" ? 0 : MIX.examOf(s.chapterTitle);
+        if (ex) return esc(short ? "Exam " + ex : window.EXAMS[ex].title);
         const nums = typeof s.chapter === "number" ? [s.chapter] : MIX.parse(s.chapterTitle);
         return !nums.length ? "" : esc(short ? "Ch " + MIX.ranges(nums) : MIX.label(nums));
       }
@@ -734,6 +737,8 @@
         if (GAMES.includes(n.game)) settings.game = n.game;
         else if (n.game === "dive") settings.game = "race";      // the synchronized dive is no longer offered
         const chs = typeof n.chapter === "number" ? MIX.clean([n.chapter]) : MIX.parse(n.chapterTitle);
+        const ex = typeof n.chapter === "number" ? 0 : MIX.examOf(n.chapterTitle);
+        if (ex || chs.length) settings.exam = ex;
         if (chs.length) { settings.chapters = chs; settings.latest = chs[0]; settings.several = chs.length > 1; }
         if (typeof n.secs === "number" && SECS[settings.game] && SECS[settings.game].includes(n.secs)) settings.secsBy[settings.game] = n.secs;
         if (typeof n.peak === "number" && PEAKS.includes(n.peak)) settings.peak = n.peak;
@@ -794,7 +799,9 @@
         resetRace(); stopScene(); root.classList.remove("vs-wide");
         if (!alive) return;
         setMusic(0);
-        const blurb = defaultGame === "race"
+        const blurb = exam
+          ? `Summit Race on ${window.EXAMS[exam].title}: type the answer (+300 ft), crack the key word (+200 ft), or pick from the exam's choices (+100 ft). A miss drops your plane back to the start. First to the peak wins. You see everyone's progress live, but never what they type.`
+          : defaultGame === "race"
           ? "Summit Race: Gene Dive against classmates, plus a biplane race up a mountain. Each question is the same Gene Dive you know: recall it from memory (+300 ft), crack the key word in the letter lab (+200 ft), or pick from four (+100 ft). A miss drops your plane back to the start. First to the peak wins. You see everyone's progress live, but never what they type."
           : "Everyone answers the same concept-check question at the same time. A right answer is worth 100 points plus up to 100 more for speed, and a streak adds a small bonus.";
         if (online) { showOnlineEntry(blurb, err); return; }
@@ -1038,7 +1045,7 @@
       // against this page's own data. null = don't record (nothing was answered, or it flashed by).
       const MIN_OPEN_MS = 5000;
       function questionKey(s) { return gameNo + "|" + s.qi + "|" + (s.question ? s.question.qid : ""); }
-      function ownGrade(local, step, text) { return step === 1 || step === 2 || (step !== 0 && text === local.a); }
+      function ownGrade(local, step, text) { return step === 1 || step === 2 || (step !== 0 && text === MIX.right(local)); }
       function checkedResult(s) {
         const local = localQ(s.chapter, s.question);
         if (!local || openQ.k !== questionKey(s)) return null;
@@ -1159,12 +1166,14 @@
         const left = data.questions.length - eligible(data, settings.game).length;
         return `
           <div class="vs-row"><span class="vs-label">Game</span>${seg("game", GAMES, settings.game, g => GAME_NAME[g])}</div>
+          <div class="vs-row"><span class="vs-label">Study</span>${seg("exam", [0].concat(Object.keys(window.EXAMS || {}).map(Number)), settings.exam, n => n ? window.EXAMS[n].title : "Chapters")}</div>
+          ${settings.exam ? `<div class="vs-row"><span class="vs-label"></span><span class="vs-chtitle">${esc(pool)} exam questions, Chapters ${esc(MIX.ranges(data.covers))}</span></div>` : `
           <div class="vs-row"><span class="vs-label">${settings.several ? "Chapters" : "Chapter"}</span>${chapterChips()}</div>
           <div class="vs-row"><span class="vs-label"></span><span class="vs-seg"><button data-act="set" data-k="several" data-v="toggle" class="${settings.several ? "on" : ""}" aria-pressed="${settings.several}">Pick several</button><button data-act="set" data-k="several" data-v="all">All</button></span></div>
-          <div class="vs-row"><span class="vs-label"></span><span class="vs-chtitle">${data.nums ? esc(data.title) : `Chapter ${esc(settings.chapters[0])}: ${esc(data.title)}`}</span></div>
+          <div class="vs-row"><span class="vs-label"></span><span class="vs-chtitle">${data.nums ? esc(data.title) : `Chapter ${esc(settings.chapters[0])}: ${esc(data.title)}`}</span></div>`}
           ${isRace ? `
           <div class="vs-row"><span class="vs-label">Peak</span>${seg("peak", PEAKS, settings.peak, o => o + " ft")}</div>
-          <p class="vs-muted">Gene Dive on ${data.nums ? `${esc(pool)} questions mixed from these chapters` : `all ${esc(pool)} questions of this chapter`}, cycling until someone reaches the peak. Recall +300 ft, letter lab +200 ft, pick +100 ft, and one golden question climbs double. A miss drops you back to the start.</p>`
+          <p class="vs-muted">Gene Dive on ${data.exam ? `all ${esc(pool)} questions of ${esc(data.title)}` : data.nums ? `${esc(pool)} questions mixed from these chapters` : `all ${esc(pool)} questions of this chapter`}, cycling until someone reaches the peak. Recall +300 ft, letter lab +200 ft, pick +100 ft, and one golden question climbs double. A miss drops you back to the start.</p>`
           : `
           <div class="vs-row"><span class="vs-label">Questions</span>${seg("count", counts, curCount, o => o === "all" ? `${pool < data.questions.length && data.nums ? "Max" : "All"} (${pool})` : o)}</div>
           <div class="vs-row"><span class="vs-label">Seconds each</span>${seg("secs", SECS[settings.game] || SECS.quiz, secsNow())}</div>`}
@@ -1181,7 +1190,7 @@
         return `
             <div class="vs-row"><input type="text" class="vs-share" id="vsLink" readonly aria-label="Link to this room" value="${esc(shareLink(s.code))}"><button class="px-btn vs-btn alt" data-act="copy">Copy link</button></div>
             <p class="vs-muted" id="vsCopied" role="status" style="min-height:1.5em;margin:6px 0 0">${esc(copyStatus())}</p>
-            <p class="vs-muted">Send the link to your friends. They can also open the game, choose Head-to-Head or Gene Dive Multiplayer, and type the code.</p>
+            <p class="vs-muted">Send the link to your friends. They can also open the game, choose any multiplayer game, and type the code.</p>
             ${hosting() ? `<div class="vs-note"><p>Keep this tab open. The room runs in your browser, so it closes for everyone if you leave or reload.</p>${net.reachable ? "" : "<p>The matchmaking service dropped. Everyone here can keep playing, but new players can't join until it reconnects.</p>"}</div>` : ""}`;
       }
       function copyLink() {
@@ -1235,7 +1244,7 @@
           <div class="px-panel vs-panel">
             <p class="vs-lbl">Room code</p>
             <div class="vs-codebox"><div class="vs-code px-title">${esc(s.code)}</div>${plane(s.code)}</div>
-            ${online ? shareHtml(s) : `<p class="vs-muted">Others on this Wi-Fi open <span class="vs-url">${esc(s.lanUrl)}</span>, choose Head-to-Head or Gene Dive Multiplayer, and enter the code.</p>`}
+            ${online ? shareHtml(s) : `<p class="vs-muted">Others on this Wi-Fi open <span class="vs-url">${esc(s.lanUrl)}</span>, choose any multiplayer game, and enter the code.</p>`}
           </div>
           <div class="px-panel vs-panel">
             <p class="vs-lbl">Pilots (${s.players.length})</p>
@@ -1262,6 +1271,7 @@
           <div class="px-panel vs-panel">
             ${header(s)}
             <p class="vs-q">${esc(q.q)}</p>
+            ${MIX.fig(localQ(s.chapter, q))}
             <div class="vs-choices">${q.choices.map((c, i) => `
               <button class="vs-choice ${mine && mine.choice === i ? "picked" : ""}" data-act="answer" data-i="${i}" ${mine ? "disabled" : ""}>
                 <span class="vs-k">${i + 1}</span><span>${esc(c)}</span></button>`).join("")}</div>
@@ -1278,6 +1288,7 @@
           <div class="px-panel vs-panel">
             ${header(s)}
             <p class="vs-q">${esc(q.q)}</p>
+            ${MIX.fig(localQ(s.chapter, q))}
             <div class="vs-choices">${q.choices.map((c, i) => `
               <button class="vs-choice ${i === q.correct ? "right" : ""} ${mine && mine.choice === i && i !== q.correct ? "wrong" : ""}" disabled>
                 <span class="vs-k">${i + 1}</span><span>${esc(c)}</span></button>`).join("")}</div>
@@ -1621,7 +1632,7 @@
       }
       function localQ(chapter, q) {
         const m = q ? MIX.find(q.qid) : null;      // a question from a mix names its own chapter
-        if (m) return m.q.q === q.q ? m.q : null;
+        if (m) return m.q.q === q.q || (m.q.ask && m.q.ask === q.q) ? m.q : null;
         const ch = window.CHAPTERS && typeof chapter === "number" ? window.CHAPTERS[chapter] : null;
         return ch && Array.isArray(ch.questions) && q ? ch.questions.find(x => x.id === q.qid && x.q === q.q) || null : null;
       }
@@ -1632,7 +1643,8 @@
         const kws = local && Array.isArray(local.keywords) ? local.keywords : Array.isArray(q.keywords) ? q.keywords : [];
         return {
           word: /^[A-Z]{3,11}$/.test(w) ? w : "", clue,
-          grade: { keywords: kws.filter(k => typeof k === "string" && k.trim()), reject: local ? local.reject : typeof q.reject === "string" ? q.reject : null }
+          grade: { keywords: kws.filter(k => typeof k === "string" && k.trim()), reject: local ? local.reject : typeof q.reject === "string" ? q.reject : null,
+            rejectRaw: local ? local.rejectRaw : null }
         };
       }
 
@@ -1728,6 +1740,7 @@
       function rChoice(note) {
         if (!raceLive() || (race.view !== "recall" && race.view !== "letters")) return;
         race.view = "choice";
+        race.asked = true;      // some exam questions are worded differently with their choices
         race.note = note || "";
         sfx("hint");
         postProg();
@@ -1912,11 +1925,12 @@
         const steps = ["recall", "letters", "choice"], si = steps.indexOf(stage);
         return `<div class="rc-card">
             <div class="rc-tags">
-              ${loc && loc.video != null ? `<span class="rc-tag">${MIX.find(race.q.qid) ? `Ch ${MIX.find(race.q.qid).ch} · ` : ""}Video ${esc(loc.video)}</span>` : ""}
+              ${loc ? `<span class="rc-tag">${esc(MIX.tag((MIX.find(it.q.qid) || {}).ch, loc))}</span>` : ""}
               ${it.review ? '<span class="rc-tag review">Review</span>' : ""}
               ${it.golden ? '<span class="rc-tag gem">Golden question ×2</span>' : ""}
             </div>
-            <p class="rc-q">${esc(it.q.q)}</p>
+            <p class="rc-q">${esc(it.asked && loc && loc.ask ? loc.ask : it.q.q)}</p>
+            ${MIX.fig(loc)}
             ${si >= 0 ? `<div class="rc-ladder">${steps.map((st, i) =>
               `<span class="${i === si ? "on" : i < si ? "done" : ""}">${["Recall", "Letters", "Pick"][i]} +${CLIMB[st] * mult} ft</span>`).join("")}</div>` : ""}`;
       }
@@ -1972,6 +1986,7 @@
             ${r.won ? '<p class="rc-note" style="border-left-color:var(--good);margin-top:12px">You reached the peak!</p>' : ""}
             ${r.wrongPick ? `<p class="rc-yours">You picked: ${esc(r.wrongPick)}</p>` : ""}
             ${r.a ? `<div class="rc-answer"><span class="lbl">Answer</span>${esc(r.a)}</div>` : ""}
+            ${it.local && it.local.ask ? `<div class="rc-answer" style="border-left-color:var(--accent-3)"><span class="lbl">On the exam</span>${esc(it.local.ask)}<br><b>${esc(it.local.right)}</b></div>` : ""}
             ${hasClue ? `<div class="rc-answer" style="border-left-color:var(--accent-2)"><span class="lbl">Key word clue</span>${clueHtml(it.info, true)}</div>` : ""}
             ${it.lastTyped ? `<p class="rc-yours">You wrote: “${esc(it.lastTyped)}”</p>` : ""}
             ${r.requeued ? '<p class="rc-note" style="border-left-color:var(--accent-3);margin-top:12px">This one will come back in a few questions so you can try again.</p>' : ""}
@@ -2445,7 +2460,7 @@
         const data = chapterData();
         const game = settings.game;
         const questions = game === "race" ? buildRaceDeck(data, api.shuffle) : buildQuestions(data, countNow(), api.shuffle, game);
-        if (!questions.length) { showError(`${data.nums ? data.title : "Chapter " + settings.chapters[0]} has no questions for ${GAME_NAME[game]}.`); return; }
+        if (!questions.length) { showError(`${data.nums || data.exam ? data.title : "Chapter " + settings.chapters[0]} has no questions for ${GAME_NAME[game]}.`); return; }
         starting = true; if (btn) { btn.disabled = true; btn.textContent = "Starting…"; }
         let err = null;
         lobbyErr = "";
@@ -2495,6 +2510,11 @@
           if (k === "game") {
             if (!GAMES.includes(v)) return;
             settings.game = v;
+          } else if (k === "exam") {
+            const n = Number(v);
+            if (n && !(window.EXAMS && window.EXAMS[n])) return;
+            if (!!n !== !!settings.exam) settings.secsBy.quiz = n ? EXAM_SECS : SECS_DEFAULT.quiz;
+            settings.exam = n;
           } else if (k === "chapter") {
             const n = Number(v);
             if (!window.CHAPTERS || !window.CHAPTERS[n]) return;
@@ -2684,5 +2704,13 @@
     inspiredBy: "Gene Dive + krillion.io",
     order: 6,
     mount: makeMount("race")
+  });
+  window.registerMode({
+    id: "vsexam4",
+    exam: 4,
+    name: "Exam Dive Multiplayer",
+    tagline: "Race friends up the mountain on the practice exam, online or on the same Wi-Fi. First to the peak wins.",
+    order: 2,
+    mount: makeMount("race", 4)
   });
 })();

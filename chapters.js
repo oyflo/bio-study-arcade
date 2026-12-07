@@ -3,8 +3,9 @@
 // multiplayer rooms need no extra fields. Each copy also has:
 //   ch     its chapter number. Wrong choices and answer maps must stay within one chapter (see sameChapter).
 //   video  made unique per chapter (9003 = chapter 9, video 3); show videoLabel(q), not q.video.
+// Practice exams (data/examN.js) work the same way under a number no chapter uses: exam 4, question 26 -> 94026.
 (function () {
-  const STEP = 1000;
+  const STEP = 1000, EXAM = 90;
   const all = () => Object.keys(window.CHAPTERS || {}).map(Number).sort((a, b) => a - b);
   const clean = list => { const want = new Set((Array.isArray(list) ? list : [list]).map(Number)); return all().filter(n => want.has(n)); };
 
@@ -45,7 +46,7 @@
   // The original { ch, q } behind a mixed id, or null.
   function find(qid) {
     if (!Number.isInteger(qid) || qid < STEP) return null;
-    const ch = Math.floor(qid / STEP), c = window.CHAPTERS[ch];
+    const ch = Math.floor(qid / STEP), c = ch > EXAM ? (window.EXAMS || {})[ch - EXAM] : window.CHAPTERS[ch];
     const q = c && c.questions.find(x => x.id === qid % STEP);
     return q ? { ch, q } : null;
   }
@@ -57,9 +58,25 @@
     for (let i = 0; out.length < Math.min(n, questions.length); i++) piles.forEach(p => { if (i < p.length && out.length < n) out.push(p[i]); });
     return shuffle(out);
   }
+  // Exam n as one set of questions, and the exam number behind a title like "Practice Exam 4" (0 if none).
+  function exam(n) {
+    const e = window.EXAMS[n], ch = EXAM + n;
+    return { exam: n, ch, title: e.title, covers: e.covers, questions: e.questions.map(q => Object.assign({}, q, { id: ch * STEP + q.id, ch })) };
+  }
+  function examOf(title) {
+    const m = /^Practice Exam (\d)$/.exec(String(title));
+    return m && (window.EXAMS || {})[m[1]] ? Number(m[1]) : 0;
+  }
+  // The small tag over a question: "Video 3", "Ch 9 · Video 3" or "Exam 4 · Q26 · Ch 14".
+  function tag(ch, q) {
+    if (ch > EXAM) return "Exam " + (ch - EXAM) + " · Q" + (q.id % STEP) + " · Ch " + q.from;
+    return (ch ? "Ch " + ch + " · " : "") + "Video " + (q.video % STEP);
+  }
   window.CHAPTER_MIX = {
-    clean, label, ranges, parse, build, find, spread, STEP,
+    clean, label, ranges, parse, build, find, spread, STEP, exam, examOf, tag,
+    right: q => q.right || q.a,      // the correct choice: exams have their own options
+    fig: q => (q && q.svg ? '<div class="q-fig">' + q.svg + "</div>" : ""),
     sameChapter: (a, b) => a.ch === b.ch,
-    videoLabel: q => (q.ch ? "Ch " + q.ch + " · Video " + (q.video % STEP) : "Video " + q.video)
+    videoLabel: q => tag(q.ch, q)
   };
 })();

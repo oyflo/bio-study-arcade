@@ -11,6 +11,13 @@ Pixel-art study games for intro biology, chapters 1-10 and 12-17. Pick a chapter
 | **Head-to-Head** | Multiplayer quiz race. |
 | **Gene Dive Multiplayer** | Multiplayer race to the peak. |
 
+There is also **Practice Exam 4** (chapters 14-17), with its own section in the menu:
+
+| Game | How it plays |
+|---|---|
+| **Exam Dive** | Gene Dive on the exam's questions and choices, with a grade at the end. |
+| **Exam Dive Multiplayer** | The same questions as a race to the peak. The host can also play them as a quick quiz. |
+
 The single-player games run entirely in the browser. Progress is saved in your own browser only.
 
 ## Multiplayer
@@ -19,10 +26,10 @@ The single-player games run entirely in the browser. Progress is saved in your o
 
 Play with friends anywhere, with nothing to install: <https://oyflo.github.io/bio-study-arcade/>
 
-1. One player opens **Head-to-Head** or **Gene Dive Multiplayer** and presses **Create a room**.
+1. One player opens a multiplayer game and presses **Create a room**.
 2. They press **Copy link** and send it. Friends open the link, pick a name and press **Join**.
    Typing the 6-letter code on the entry screen works too.
-3. The host picks the chapter and game, then starts.
+3. The host picks the chapter (or the practice exam) and game, then starts.
 
 Good to know:
 
@@ -61,6 +68,6 @@ System Settings > Privacy & Security > Local Network, then restart the server.
 
 ## Adding or editing questions
 
-Each chapter is one file in `data/`. The format is described in `data/SCHEMA.md`.
+Each chapter is one file in `data/`, and so is each practice exam. The format is described in `data/SCHEMA.md`.
 
 Inspired by the mechanics of farflung.game, Wordle and krillion.io. Not affiliated with any of them.

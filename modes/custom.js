@@ -5,8 +5,10 @@
 //   3. Pick it: choose from four answers (+1)
 // After every question the simple answer and clue are shown, so it teaches as it tests.
 // Misses and multiple-choice-only answers come back later in the run for a review.
+// Exam Dive is the same game on a practice exam (data/examN.js), with the exam's own choices and a grade at the end.
 (function () {
   const ID = "custom";
+  const MIX = window.CHAPTER_MIX;
   const PTS = { recall: 3, letters: 2, choice: 1, miss: 0 };
   const TIER = {
     recall: { name: "Deep recall", cls: "deep" },
@@ -46,12 +48,15 @@
   }
   // Wrong answers that would still contain the keyword (answer-checking only, no new facts).
   // Per-chapter reject rules live in the data as q.reject (a regex source string).
-  function rejects(q, n) { try { return !!q.reject && new RegExp(q.reject, "i").test(n); } catch (e) { return false; } }
+  // q.rejectRaw is tested on the text as typed, for answers where capitals matter (Ww vs WW).
+  function rejects(q, n, raw) {
+    try { return (!!q.reject && new RegExp(q.reject, "i").test(n)) || (!!q.rejectRaw && new RegExp(q.rejectRaw).test(raw)); } catch (e) { return false; }
+  }
   // Every keyword group must appear ("a|b" = either one). Small typos in long words are forgiven.
   function checkRecall(input, q) {
     const n = norm(input);
     if (!n) return { ok: false };
-    if (rejects(q, n)) return { ok: false };
+    if (rejects(q, n, String(input))) return { ok: false };
     const toks = n.split(" ");
     let fuzzy = false;
     for (const kw of q.keywords) {
@@ -189,7 +194,14 @@
 }
 `;
 
-  function mount(el, api) {
+  function mount(el, api, opts, examNum) {
+    const exam = examNum ? MIX.exam(examNum) : null;
+    if (exam) {
+      const shell = api;
+      api = { data: exam, chapter: "exam" + examNum, chapters: [exam.ch], chapterLabel: exam.title, stats: () => shell.stats(exam.ch),
+        record: shell.record, home: shell.home, shuffle: shell.shuffle };
+      el.classList.add("mode-" + ID);      // same styles
+    }
     const Q = api.data.questions;
     BEST_KEY = api.chapter === 17 ? "ch17-custom-best" : "bio-custom-best-ch" + api.chapter;
     const tooAlike = (a, b) => (a.notWith || []).includes(b.id) || (b.notWith || []).includes(a.id);
@@ -231,12 +243,12 @@
       const best = loadBest();
       root.innerHTML = `
         <div class="gd-card">
-          <h2>Gene Dive</h2>
-          <p class="gd-muted">Work through the concept check${api.chapters.length > 1 ? "s" : ""} for ${api.chapterLabel}. Each question gives you three chances, and each one gives more help than the last.</p>
+          <h2>${exam ? "Exam Dive" : "Gene Dive"}</h2>
+          <p class="gd-muted">${exam ? `Gene Dive on ${exam.title}: ${Q.length} questions covering Chapters ${MIX.ranges(exam.covers)}, with the exam's own choices and a grade at the end.` : `Work through the concept check${api.chapters.length > 1 ? "s" : ""} for ${api.chapterLabel}.`} Each question gives you three chances, and each one gives more help than the last.</p>
           <ol class="gd-steps">
             <li><b>1. Deep recall (+3):</b> type the answer from memory. Small typos are OK.</li>
             <li><b>2. Letter lab (+2):</b> stuck? Guess the key word from a clue. Green = right spot, yellow = in the word, gray = not in it.</li>
-            <li><b>3. Pick it (+1):</b> still stuck? Choose from four answers.</li>
+            <li><b>3. Pick it (+1):</b> still stuck? Choose from ${exam ? "the exam's" : "four"} answers.</li>
           </ol>
           <p class="gd-muted gd-small">You always see the correct answer afterwards. Questions you miss, or only get with the choices, come back later in the run for a review. Your weakest questions come first. Today's <span class="gd-tag gem">golden</span> question is worth double.</p>
           ${order.weak ? `<p class="gd-small">You have <b>${order.weak}</b> weak question${order.weak > 1 ? "s" : ""} from earlier sessions. They come first.</p>` : ""}
@@ -285,17 +297,19 @@
         </div>
         <div class="gd-card">
           <div class="gd-tags">
-            <span class="gd-tag">${window.CHAPTER_MIX.videoLabel(it.q)}</span>
+            <span class="gd-tag">${MIX.videoLabel(it.q)}</span>
             ${it.review ? '<span class="gd-tag review">Review: practice, no points</span>' : ""}
             ${!it.review && it.q.id === gemId ? '<span class="gd-tag gem">Golden question ×2</span>' : ""}
           </div>
-          <p class="gd-q">${esc(it.q.q)}</p>
+          <p class="gd-q">${esc(run.asked && it.q.ask ? it.q.ask : it.q.q)}</p>
+          ${MIX.fig(it.q)}
           ${si >= 0 ? `<div class="gd-ladder">${steps.map((s, i) =>
             `<span class="${i === si ? "on" : i < si ? "done" : ""}">${["Recall +3", "Letters +2", "Pick +1"][i]}</span>`).join("")}</div>` : ""}`;
     }
 
     function beginItem() {
       run.typed = "";
+      run.asked = false;      // true once the choices are up: some exam questions are worded differently with them
       renderRecall();
     }
 
@@ -382,7 +396,7 @@
         <div class="gd-kb">${kb}</div>
         <div class="gd-row"><button type="button" class="gd-btn ghosty" data-skip>Show me choices instead</button></div>`;
       box.querySelectorAll(".gd-key").forEach(b => b.addEventListener("click", () => letterKey(b.dataset.k)));
-      box.querySelector("[data-skip]").addEventListener("click", () => { if (!lt.locked) renderChoice("Here are four answers. Pick the right one."); });
+      box.querySelector("[data-skip]").addEventListener("click", () => { if (!lt.locked) renderChoice("Here are the answers. Pick the right one."); });
     }
 
     function letterKey(k) {
@@ -416,6 +430,7 @@
     // ---------- stage 3: pick it ----------
     function renderChoice(note) {
       view = "choice";
+      run.asked = true;
       sfx("hint");
       const q = cur().q;
       const sameVid = api.shuffle(Q.filter(x => x.id !== q.id && x.video === q.video && !tooAlike(q, x)));
@@ -425,12 +440,12 @@
       sameVid.slice(0, 2).concat(others, sameVid.slice(2)).forEach(x => {
         if (distract.length < 3 && !seen.has(x.a)) { seen.add(x.a); distract.push(x.a); }
       });
-      const opts = api.shuffle([q.a].concat(distract));
+      const opts = api.shuffle(q.wrong ? [q.right].concat(q.wrong) : [q.a].concat(distract));
       run.opts = opts;
       root.innerHTML = header("choice") + `
           ${note ? `<p class="gd-note">${esc(note)}</p>` : ""}
           <div class="gd-opts">${opts.map((o, i) => `<button type="button" class="gd-opt" data-i="${i}"><span class="k">${i + 1}</span>${esc(o)}</button>`).join("")}</div>
-          <p class="gd-muted gd-small">Tip: press 1–4 on a keyboard.</p>
+          <p class="gd-muted gd-small">Tip: press 1–${opts.length} on a keyboard.</p>
         </div>`;
       root.querySelectorAll(".gd-opt").forEach(b => b.addEventListener("click", () => pick(+b.dataset.i)));
     }
@@ -439,7 +454,7 @@
       if (view !== "choice") return;
       const chosen = run.opts[i];
       if (chosen == null) return;
-      if (chosen === cur().q.a) finish("choice", "");
+      if (chosen === MIX.right(cur().q)) finish("choice", "");
       else finish("miss", "", chosen);
     }
 
@@ -488,6 +503,7 @@
           <p class="gd-muted" style="margin:0">${msg}${note ? " " + esc(note) : ""}</p>
           ${wrongPick ? `<p class="gd-yours">You picked: ${esc(wrongPick)}</p>` : ""}
           <div class="gd-answer"><span class="lbl">Answer</span>${esc(q.a)}</div>
+          ${q.ask ? `<div class="gd-answer" style="border-left-color:var(--accent-3)"><span class="lbl">On the exam</span>${esc(q.ask)}<br><b>${esc(q.right)}</b></div>` : ""}
           <div class="gd-answer" style="border-left-color:var(--accent-2)"><span class="lbl">Key word clue</span>${clueHtml(q, true)}</div>
           ${run.typed ? `<p class="gd-yours">You wrote: “${esc(run.typed)}”</p>` : ""}
           ${requeued ? `<p class="gd-note" style="border-left-color:var(--accent-3);margin-top:12px">This one will come back in a few questions so you can try again.</p>` : ""}
@@ -521,12 +537,14 @@
         else if (o === "choice") shaky.push(it.q);
       });
       const pct = run.maxScore ? Math.round((run.score / run.maxScore) * 100) : 0;
+      const right = run.firstCount - run.tiers.miss;
       const item = (q, cls) => `<li class="${cls}"><div class="mq">${esc(q.q)}</div><div class="ma">${esc(q.a)}</div>${run.first[q.id + "_fixed"] ? '<div class="gd-muted gd-small">You got it on the review. Good.</div>' : ""}</li>`;
       root.innerHTML = `
         <div class="gd-card">
-          <h2>Dive complete</h2>
-          <p class="gd-muted">${isBest && prevBest != null ? "New best score! " : ""}${pct >= 80 ? "Excellent. You know " + (api.chapters.length > 1 ? "these chapters" : "this chapter") + " well." : pct >= 50 ? "Good progress. Review the ones below, then dive again." : "Keep going. Every run moves your weak questions to the front."}</p>
+          <h2>${exam ? "Exam complete" : "Dive complete"}</h2>
+          <p class="gd-muted">${isBest && prevBest != null ? "New best score! " : ""}${pct >= 80 ? "Excellent. You know " + (exam ? "this exam" : api.chapters.length > 1 ? "these chapters" : "this chapter") + " well." : pct >= 50 ? "Good progress. Review the ones below, then dive again." : "Keep going. Every run moves your weak questions to the front."}</p>
           <div class="gd-stats">
+            ${exam ? `<div class="gd-stat"><b>${Math.round(100 * right / run.firstCount)}%</b><span>grade: ${right} of ${run.firstCount} right</span></div>` : ""}
             <div class="gd-stat"><b>${run.score}</b><span>score of ${run.maxScore}</span></div>
             <div class="gd-stat"><b>${run.tiers.recall}</b><span>deep recall</span></div>
             <div class="gd-stat"><b>${run.tiers.letters}</b><span>letter lab</span></div>
@@ -559,7 +577,7 @@
         else if (e.key === "Backspace") { e.preventDefault(); letterKey("BACK"); }
         else if (/^[a-zA-Z]$/.test(e.key)) { e.preventDefault(); letterKey(e.key.toUpperCase()); }
       } else if (view === "choice") {
-        if (/^[1-4]$/.test(e.key)) { e.preventDefault(); pick(+e.key - 1); }
+        if (/^[1-9]$/.test(e.key)) { e.preventDefault(); pick(+e.key - 1); }
       } else if (view === "reveal") {
         if (e.key === "Enter" && tag !== "BUTTON") { e.preventDefault(); next(); }
       }
@@ -582,6 +600,14 @@
     inspiredBy: "farflung.game + nytimes.com/games/wordle + krillion.io",
     order: 1,
     mount
+  });
+  window.registerMode({
+    id: "exam4",
+    exam: 4,
+    name: "Exam Dive",
+    tagline: "Gene Dive on the practice exam. Recall it, crack the key word, or pick from the exam's choices, then see your grade.",
+    order: 1,
+    mount: (el, api, opts) => mount(el, api, opts, 4)
   });
 
   // Shared with the multiplayer Gene Dive (modes/vs.js): same grading as the solo game.

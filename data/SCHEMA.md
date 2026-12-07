@@ -24,3 +24,18 @@ Question object:
             question, so it must never be shown as a wrong choice for it (applied both ways)
   reject    OPTIONAL regex source string (case-insensitive) — a typed answer matching it is wrong even
             if it contains the keywords (e.g. "\\b(more than|several)\\b")
+
+# Practice exams
+
+data/examN.js makes one call: window.registerExam({ num, title, covers: [chapters], figures, questions }).
+The title must be "Practice Exam N"; multiplayer rooms find the exam by it.
+
+Exam questions use id (the exam's question number), q, a, word, clue, keywords and reject as above, plus:
+
+  from      the chapter the question is about
+  right     the correct choice, as one of the exam's options
+  wrong     the exam's other options (1–5). Options are shuffled, so they must not refer to each other by letter
+  ask       OPTIONAL multiple-choice wording, when the exam's question only works with its options
+            ("Which is NOT correct?"). q is then the same idea as an open question, for typing the answer
+  fig       OPTIONAL key in `figures` (an inline SVG). q must still make sense without it
+  rejectRaw OPTIONAL case-sensitive regex source, tested on the answer exactly as typed (Ww vs WW)

@@ -188,6 +188,9 @@ main.mode {
 }
 .menu .lede, .lede { color: var(--muted); margin: 0 0 20px; font-size: 16px; line-height: 1.45; }
 
+.exam-box { margin-bottom: 26px; padding-bottom: 26px; border-bottom: var(--line, 2px) dashed var(--panel-2); }
+.q-fig { margin: 0 0 14px; padding: 10px; background: var(--bg); border: var(--line, 2px) solid var(--panel-2); color: var(--text); }
+.q-fig svg { display: block; width: 100%; max-width: 460px; height: auto; margin: 0 auto; }
 .cards { display: grid; grid-template-columns: repeat(auto-fit, minmax(210px, 1fr)); gap: 16px; }
 .card {
   position: relative; text-align: left; background: var(--panel-2); color: var(--text);
